@@ -1,0 +1,11 @@
+services:
+  brightforth-messenger-service:
+    build:
+      context: ..
+    env_file:
+      - env/production.env
+    environment:
+      PORT: "9103"
+    expose:
+      - "9103"
+    restart: unless-stopped
