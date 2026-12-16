@@ -45,6 +45,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class UserNotificationService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mutes;
+
     private static final int MAX_LIST = 100;
 
     private final UserNotificationRepository repository;
@@ -129,6 +132,7 @@ public class UserNotificationService {
             if (everyone && chat.getParticipantIds() != null) recipients.addAll(chat.getParticipantIds());
             recipients.remove(senderId);
             recipients.removeIf(id -> id == null || id.isBlank());
+            recipients.removeIf(id -> com.brightforth.messenger.hub.rich.RichMessaging.isMuted(mutes, chat.getId(), id));
             if (recipients.isEmpty()) return;
 
             boolean group = chat.getGroupId() != null;
