@@ -1,0 +1,61 @@
+{
+  "groups": [
+    {
+      "name": "livekit"
+    },
+    {
+      "name": "jwt"
+    },
+    {
+      "name": "internal"
+    },
+    {
+      "name": "app"
+    },
+    {
+      "name": "console"
+    }
+  ],
+  "properties": [
+    {
+      "name": "livekit.url",
+      "type": "java.lang.String",
+      "description": "WebSocket URL of the LiveKit server that clients join for calls and meetings. Env: LIVEKIT_URL.",
+      "defaultValue": "ws://localhost:9107"
+    },
+    {
+      "name": "livekit.api-key",
+      "type": "java.lang.String",
+      "description": "LiveKit API key, used as the issuer of room tokens. Env: LIVEKIT_API_KEY.",
+      "defaultValue": ""
+    },
+    {
+      "name": "livekit.api-secret",
+      "type": "java.lang.String",
+      "description": "LiveKit API secret, used to sign room tokens. Env: LIVEKIT_API_SECRET.",
+      "defaultValue": ""
+    },
+    {
+      "name": "jwt.public-key",
+      "type": "java.lang.String",
+      "description": "RSA public key that verifies access tokens. Base64 of the X.509 DER bytes. Same value in all six services. Env: JWT_PUBLIC_KEY."
+    },
+    {
+      "name": "internal.api-key",
+      "type": "java.lang.String",
+      "description": "Shared key for service to service calls to /internal/**. At least 32 characters. Env: INTERNAL_API_KEY."
+    },
+    {
+      "name": "app.allowed-origins",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Browser origin patterns allowed by CORS, comma separated. Env: ALLOWED_ORIGINS.",
+      "defaultValue": "http://localhost:*,http://127.0.0.1:*"
+    },
+    {
+      "name": "console.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the browser console is served at /console. Turn off in production. Env: CONSOLE_ENABLED.",
+      "defaultValue": true
+    }
+  ]
+}
