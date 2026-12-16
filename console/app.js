@@ -39,7 +39,7 @@ async function openChat(c, box) {
   };
   const load = async () => { for (const m of await api('messenger', 'GET', `/api/v1/conversations/${c.id}/messages`)) seen.set(m.id, m); draw(); };
   const ws = new WebSocket(url('messenger', '/ws/chat').replace(/^http/, 'ws'));
-  ws.onopen = () => { ws.send(store.token); state.textContent = 'live'; };
+  ws.onopen = async () => { ws.send(await freshToken()); state.textContent = 'live'; };
   ws.onclose = () => { state.textContent = 'disconnected (reopen the chat to reconnect)'; };
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.conversationId === c.id) { seen.set(m.id, m); draw(); } };
   cleanup = () => ws.close();
