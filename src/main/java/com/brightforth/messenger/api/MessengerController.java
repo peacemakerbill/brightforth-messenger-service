@@ -79,6 +79,7 @@ public class MessengerController {
     @PostMapping("/conversations/{id}/messages")
     public Message send(Principal me, @PathVariable String id, @Valid @RequestBody NewMessage req) {
         Conversation c = conversation(me, id);
+        unblocked(me, c);
         Message m = new Message();
         m.conversationId = id; m.senderId = me.getName(); m.clientId = req.clientId(); m.text = req.text();
         try {
@@ -93,7 +94,7 @@ public class MessengerController {
 
     @PostMapping("/conversations/{id}/call")
     public Map<String, String> call(Principal me, @PathVariable String id) {
-        conversation(me, id);
+        unblocked(me, conversation(me, id));
         return join(me.getName(), "conversation-" + id);
     }
 
@@ -118,6 +119,15 @@ public class MessengerController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Meeting not found");
         }
         return join(me.getName(), "meeting-" + id);
+    }
+
+    private void unblocked(Principal me, Conversation c) {
+        if (!"PRIVATE".equals(c.type)) return;
+        for (String other : c.members) {
+            if (new com.brightforth.messenger.hub.safety.Blocks(mongo).between(me.getName(), other)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot contact this person");
+            }
+        }
     }
 
     private Conversation conversation(Principal me, String id) {

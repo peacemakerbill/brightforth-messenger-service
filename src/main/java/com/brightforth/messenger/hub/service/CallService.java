@@ -84,6 +84,7 @@ public class CallService {
 
     private final CallRepository callRepository;
     private final CallMessageRepository callMessageRepository;
+    private final com.brightforth.messenger.hub.safety.Blocks blocks;
     private final CallRecordingRepository callRecordingRepository;
     private final CallSettingsService callSettings;
     private final ChatRepository chatRepository;
@@ -108,6 +109,8 @@ public class CallService {
         if (!isChatMember(chat, me.getId())) {
             throw HttpStatusException.forbidden("You are not part of this chat");
         }
+
+        blocks.checkChat(chat, me.getId());
 
         // Two people calling each other at the same moment, or a group call that is already running, end up in one call.
         Optional<Call> running = callRepository.findFirstByChatIdAndStatusInOrderByCreatedAtDesc(chat.getId(), OPEN);

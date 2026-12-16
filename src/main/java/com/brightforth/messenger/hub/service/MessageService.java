@@ -46,6 +46,7 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ChatRepository chatRepository;
     private final ChatService chatService;
+    private final com.brightforth.messenger.hub.safety.Blocks blocks;
     private final UserService userService;
     private final RealtimePublisher realtimePublisher;
     private final AttachmentService attachmentService;
@@ -121,6 +122,8 @@ public class MessageService {
                 && chat.getParticipantIds().stream().noneMatch(id -> !id.equals(senderId))) {
             throw new IllegalArgumentException("You cannot send messages to yourself");
         }
+
+        blocks.checkChat(chat, senderId);
 
         String replyTo = chatMessage.getReplyToMessageId();
         if (replyTo != null && !replyTo.isBlank()) {

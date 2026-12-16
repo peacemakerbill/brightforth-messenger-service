@@ -61,6 +61,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/calls/livekit-webhook").permitAll()
                 .requestMatchers("/internal/**").hasRole("INTERNAL")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/moderation/**").hasAnyRole("MODERATOR", "ADMIN")
                 .anyRequest().hasAnyRole("USER", "SPONSOR", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN"))
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req, res, ex) -> res.sendError(401))

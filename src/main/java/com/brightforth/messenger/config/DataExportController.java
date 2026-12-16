@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class DataExportController {
     private static final List<String> OWNER_FIELDS = List.of("userId", "authorId", "ownerId", "senderId", "sponsorId",
-            "reporterId", "followerId", "hostId", "clientId", "lines.account");
+            "reporterId", "uploaderId", "initiatorId", "participants.userId", "blockerId", "followerId", "hostId", "clientId", "lines.account");
 
     private final MongoTemplate mongo;
 
@@ -36,6 +36,8 @@ public class DataExportController {
                 Map<String, Object> row = new LinkedHashMap<>(d);
                 row.put("_id", String.valueOf(d.get("_id")));
                 row.remove("_class");
+                row.remove("participantEmails");
+                row.remove("storagePath");
                 rows.add(row);
             }
             if (!rows.isEmpty()) out.put(c, rows);

@@ -22,6 +22,7 @@ import java.util.Map;
 public class ChatController {
 
     private final ChatService chatService;
+    private final com.brightforth.messenger.hub.safety.Blocks blocks;
     private final MessageService messageService;
     private final AuthServiceClient authServiceClient;
 
@@ -56,6 +57,7 @@ public class ChatController {
         // auth-service's /directory/users/{userId} now includes email (privacy
         // stripping was removed there) - resolve the other participant's
         // real email instead of hardcoding null.
+        blocks.check(currentUserId, otherUserId);
         String otherUserEmail = resolveEmail(otherUserId, authHeader);
 
         ChatService.PrivateChatResult result =

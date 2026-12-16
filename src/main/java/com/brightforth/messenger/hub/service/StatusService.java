@@ -56,6 +56,7 @@ public class StatusService {
     private static final int COMMENT_LIMIT = 100;
 
     private final StatusRepository statusRepository;
+    private final com.brightforth.messenger.hub.safety.Blocks blocks;
     private final StatusActivityRepository activityRepository;
     private final StatusCommentRepository commentRepository;
     private final MongoTemplate mongoTemplate;
@@ -159,7 +160,7 @@ public class StatusService {
         Map<String, UserSummaryResponse> people = new LinkedHashMap<>();
         if (following != null) {
             for (UserSummaryResponse u : following) {
-                if (u != null && u.getId() != null && !u.getId().equals(viewerId)) people.put(u.getId(), u);
+                if (u != null && u.getId() != null && !u.getId().equals(viewerId) && !blocks.between(u.getId(), viewerId)) people.put(u.getId(), u);
             }
         }
         if (people.isEmpty()) return List.of();
@@ -397,6 +398,7 @@ public class StatusService {
 
     private Access accessFor(String ownerId, String viewerId, String authToken) {
         if (ownerId.equals(viewerId)) return Access.OWNER;
+        if (blocks.between(ownerId, viewerId)) return Access.NONE;
         try {
             var result = authServiceClient.getFollowStatus(ownerId, authToken);
             return result != null && result.isActive() ? Access.FOLLOWER : Access.NONE;

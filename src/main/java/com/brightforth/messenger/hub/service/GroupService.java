@@ -37,6 +37,7 @@ public class GroupService {
     private final GroupRepository groupRepository;
     private final GroupMemberRepository groupMemberRepository;
     private final ChatRepository chatRepository;
+    private final com.brightforth.messenger.hub.safety.Blocks blocks;
     private final MediaService mediaService;
     private final RealtimePublisher realtimePublisher;
     private final UserNotificationService userNotifications;
@@ -100,6 +101,7 @@ public class GroupService {
         Set<String> added = new LinkedHashSet<>();
         for (String userId : userIds) {
             if (userId == null || userId.isBlank() || group.getMemberIds().contains(userId)) continue;
+            blocks.check(addedBy, userId);
             group.getMemberIds().add(userId);
             if (chat != null && !chat.getParticipantIds().contains(userId)) chat.getParticipantIds().add(userId);
             saveMember(groupId, userId, "MEMBER");
