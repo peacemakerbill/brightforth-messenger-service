@@ -34,14 +34,13 @@ Conversations for Brightforth. Messages are stored in MongoDB and pushed over a 
 
 | Feature | Details |
 |---|---|
-| **Private chats** | One conversation per pair of people, however many times it is opened |
-| **Group chats** | Three or more members, or any conversation given a name |
-| **Live delivery** | Raw WebSocket at `/ws/chat`. The JWT travels in the first frame, never in the URL |
-| **Safe retries** | Each message carries a `clientId`, so a resend does not create a duplicate |
-| **Video calls** | Short-lived LiveKit tokens scoped to a single room |
-| **Meetings** | Schedule, invite and join, Zoom style |
-| **Own ports** | LiveKit runs on 9107, 9108 and 9109 to stay clear of other projects |
-
+| **Private chats** | One chat per pair of people, with replies, edits, reactions and read state |
+| **Files** | Photos, video, audio and documents, served through signed links that expire |
+| **Groups** | Admins, member management and invite links with QR codes |
+| **Statuses** | Text or media that disappears, visible to followers, with views, likes, reactions and comments |
+| **Calls** | One to one and group voice or video on LiveKit: ringing, decline, screen share, in-call chat, host controls, call links |
+| **Live events** | STOMP at `/ws-messenger`. The JWT travels in the CONNECT frame and each person can only subscribe to their own queues |
+| **Meetings** | Schedule, invite and join |
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 
@@ -130,32 +129,24 @@ Values are read from the environment or from a `.env` file in the project root. 
 
 ## <img src="docs/assets/icons/route.svg" width="30" height="30" align="top" alt=""/> API reference
 
-| Method | Path | What it does | Access |
-|---|---|---|---|
-| `GET` | `/health` | Health check | Public |
-| `POST` | `/api/v1/conversations` | Create conversation | Signed in |
-| `GET` | `/api/v1/conversations` | My conversations | Signed in |
-| `GET` | `/api/v1/conversations/{conversationId}/messages` | Messages | Signed in |
-| `POST` | `/api/v1/conversations/{conversationId}/messages` | Send message | Signed in |
-| `POST` | `/api/v1/conversations/{conversationId}/call` | Call token | Signed in |
-| `POST` | `/api/v1/meetings` | Schedule meeting | Signed in |
-| `GET` | `/api/v1/meetings` | My meetings | Signed in |
-| `POST` | `/api/v1/meetings/{meetingId}/token` | Meeting token | Signed in |
+The Postman collection has every request with an example body. The main ones:
 
-Example:
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/health` | Health check (public) |
+| `POST` | `/api/v1/chats/private` | Open a chat with someone |
+| `GET` | `/api/v1/chats` | My chats with unread counts |
+| `GET` `POST` | `/api/v1/messages/chat/{chatId}`, `/api/v1/messages` | Read and send messages |
+| `POST` | `/api/v1/attachments` | Upload a file for a chat |
+| `POST` | `/api/v1/groups` | Create a group |
+| `POST` | `/api/v1/group-invites/{code}/join` | Join a group by invite |
+| `GET` `POST` | `/api/v1/status/feed`, `/api/v1/status` | See and post statuses |
+| `POST` | `/api/v1/calls` | Start a call, or join the one already running in that chat |
+| `POST` | `/api/v1/calls/{id}/join`, `/decline`, `/leave`, `/end` | Control a call |
+| `POST` | `/api/v1/calls/links` | Create a call link |
+| `GET` | `/api/v1/conversations`, `/api/v1/meetings` | Older chats, and meetings |
 
-```bash
-curl -X POST "http://localhost:9103/api/v1/conversations" \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"members": ["{{otherUserId}}"]}'
-```
-
-Errors come back as JSON with a readable message:
-
-```json
-{ "message": "What went wrong" }
-```
+Errors come back as JSON with a readable `message`.
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 
@@ -172,18 +163,20 @@ Errors come back as JSON with a readable message:
 
 | Collection | Contents |
 |---|---|
-| `conversations` | Type, members, pair key for private chats |
-| `messages` | Unique on conversation, sender and client id |
+| `hub_*` | Chats, messages, attachments, groups, invites, statuses, calls and notifications |
+| `conversations`, `messages` | Chats from the first version of the messenger |
 | `meetings` | Host, title, start time, invitees |
-
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 
 ## <img src="docs/assets/icons/shield.svg" width="30" height="30" align="top" alt=""/> Security
 
-- Only members of a conversation can read it, post to it or get a call token for it.
-- Only the host and invitees can get a token for a meeting.
-- The LiveKit API secret never leaves the server.
+- Only members of a chat or group can read it, post to it or call into it.
+- Accounts that have not been activated cannot message.
+- The socket refuses connections without a valid token, subscriptions to anything but the person's own queues, and direct writes to the broker.
+- File links are signed and expire. A changed link does not open.
+- Statuses are visible to followers only, and only the owner sees who viewed them.
+- Call tokens are short-lived and scoped to one room. The LiveKit API secret never leaves the server.
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 
