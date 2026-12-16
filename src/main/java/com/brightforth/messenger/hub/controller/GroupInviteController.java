@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
  * Anyone signed in who holds a code previews and joins under /api/group-invites/{code}.
  */
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class GroupInviteController {
 
