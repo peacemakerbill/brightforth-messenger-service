@@ -2,15 +2,12 @@ package com.brightforth.messenger.chat;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.Date;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -28,12 +25,12 @@ import tools.jackson.databind.json.JsonMapper;
 public class ChatSocket extends TextWebSocketHandler {
     private record Client(WebSocketSession session, Date expires) {}
 
-    private final SecretKey key;
+    private final java.security.PublicKey key;
     private final JsonMapper json = JsonMapper.builder().build();
     private final Map<String, Set<Client>> online = new ConcurrentHashMap<>();
 
-    public ChatSocket(@Value("${jwt.secret}") String secret) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret.trim()));
+    public ChatSocket(@Value("${jwt.public-key}") String publicKey) {
+        this.key = com.brightforth.messenger.config.JwtKeys.publicKey(publicKey);
     }
 
     @Override
