@@ -2,6 +2,10 @@ server:
   port: ${SERVER_PORT:9103}
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: ${STORAGE_MAX_FILE_SIZE:50MB}
+      max-request-size: ${STORAGE_MAX_REQUEST_SIZE:60MB}
   application:
     name: brightforth-messenger-service
   config:
@@ -29,6 +33,51 @@ livekit:
   url: ${LIVEKIT_URL:ws://localhost:9107}
   api-key: ${LIVEKIT_API_KEY:}
   api-secret: ${LIVEKIT_API_SECRET:}
+
+auth:
+  service:
+    url: ${AUTH_SERVICE_URL:http://localhost:9101}
+    api-key: ${INTERNAL_API_KEY}
+
+notifications:
+  email-enabled: ${NOTIFICATION_EMAILS_ENABLED:true}
+
+message:
+  edit-window-hours: ${MESSAGE_EDIT_WINDOW_HOURS:1}
+
+location:
+  live-min-minutes: ${LOCATION_LIVE_MIN_MINUTES:1}
+  live-max-minutes: ${LOCATION_LIVE_MAX_MINUTES:1440}
+  live-update-min-seconds: ${LOCATION_LIVE_UPDATE_MIN_SECONDS:2}
+
+status:
+  max-hours: ${STATUS_MAX_HOURS:24}
+  default-hours: ${STATUS_DEFAULT_HOURS:24}
+  text-max-length: ${STATUS_TEXT_MAX_LENGTH:700}
+  comment-max-length: ${STATUS_COMMENT_MAX_LENGTH:300}
+  past-visible-to-followers: ${STATUS_PAST_VISIBLE_TO_FOLLOWERS:false}
+
+group-invite:
+  link-base-url: ${GROUP_INVITE_BASE_URL:http://localhost:2000/#/join}
+
+calls:
+  livekit-url: ${LIVEKIT_URL:ws://localhost:9107}
+  livekit-api-url: ${LIVEKIT_API_URL:http://localhost:9107}
+  api-key: ${LIVEKIT_API_KEY:}
+  api-secret: ${LIVEKIT_API_SECRET:}
+  link-base-url: ${CALLS_LINK_BASE_URL:http://localhost:2000/#/call}
+  manage-server: false
+  recording-enabled: ${CALLS_RECORDING_ENABLED:false}
+  recordings-dir: ${CALLS_RECORDINGS_DIR:${user.home}/.brightforth/recordings}
+
+storage:
+  mode: ${STORAGE_MODE:LOCAL}
+  root: ${STORAGE_ROOT:${user.home}/.brightforth/messenger-storage}
+  public-base-url: ${STORAGE_PUBLIC_BASE_URL:http://localhost:9103}
+  max-file-size: ${STORAGE_MAX_FILE_SIZE:50MB}
+  url-ttl: ${STORAGE_URL_TTL:6h}
+  unclaimed-ttl: ${STORAGE_UNCLAIMED_TTL:24h}
+  signing-secret: ${STORAGE_SIGNING_SECRET:}
 
 console:
   enabled: ${CONSOLE_ENABLED:true}

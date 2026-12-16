@@ -56,7 +56,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/console", "/console/", "/console/*").permitAll()
-                .requestMatchers("/health", "/error", "/ws/chat").permitAll()
+                .requestMatchers("/health", "/error", "/ws/chat", "/ws-messenger").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/attachments/*/content", "/api/v1/calls/recordings/*/file", "/api/v1/media/files/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/calls/livekit-webhook").permitAll()
                 .requestMatchers("/internal/**").hasRole("INTERNAL")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().hasAnyRole("USER", "SPONSOR", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN"))
@@ -90,7 +92,17 @@ public class SecurityConfig {
                     Claims c = Jwts.parser().verifyWith(key).build().parseSignedClaims(header.substring(7)).getPayload();
                     String role = c.get("role", String.class);
                     if (role != null && java.util.List.of("USER", "SPONSOR", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN").contains(role)
-                            && !Revoked.is(c.get("sid", String.class))) set(c.getSubject(), role);
+                            && !Revoked.is(c.get("sid", String.class))) {
+                        String method = req.getMethod();
+                        if (Boolean.TRUE.equals(c.get("unactivated", Boolean.class))
+                                && !List.of("GET", "HEAD", "OPTIONS").contains(method)) {
+                            res.setStatus(403);
+                            res.setContentType("application/json");
+                            res.getWriter().write("{\"message\":\"Activate your account first. Check your email for the link.\"}");
+                            return;
+                        }
+                        set(c.getSubject(), role);
+                    }
                 } catch (RuntimeException ignored) {
                     SecurityContextHolder.clearContext();
                 }
