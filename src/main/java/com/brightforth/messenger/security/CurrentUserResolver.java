@@ -6,6 +6,8 @@ import com.brightforth.messenger.exceptions.DownstreamServiceException;
 import com.brightforth.messenger.exceptions.HttpStatusException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 /**
  * Turns an Authorization header into the caller's real user (Mongo id and
@@ -28,10 +30,13 @@ public class CurrentUserResolver {
         UserSummaryResponse user;
         try {
             user = authServiceClient.getCurrentUser(authHeader);
-        } catch (feign.FeignException e) {
-            if (e.status() == 401 || e.status() == 403) {
+        } catch (RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            if (status == 401 || status == 403) {
                 throw HttpStatusException.unauthorized("Token was rejected by auth-service");
             }
+            throw new DownstreamServiceException("auth-service", "Failed to resolve current user", e);
+        } catch (RestClientException e) {
             throw new DownstreamServiceException("auth-service", "Failed to resolve current user", e);
         }
         if (user == null || user.getId() == null) {

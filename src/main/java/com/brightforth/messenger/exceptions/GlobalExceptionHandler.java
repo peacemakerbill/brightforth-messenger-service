@@ -161,10 +161,10 @@ public class GlobalExceptionHandler {
             ));
     }
 
-    // ===== DOWNSTREAM SERVICE EXCEPTIONS (Feign) =====
+    // ===== DOWNSTREAM SERVICE EXCEPTIONS (HTTP clients) =====
 
     /**
-     * Preferred path: controller/service code explicitly wraps a Feign
+     * Preferred path: controller/service code explicitly wraps a client
      * call and throws this with the service name known up front (e.g.
      * "auth-service"), giving a clean, structured response instead of
      * parsing a service name out of a URL or exception message.
@@ -187,13 +187,13 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Fallback: catches raw Feign failures that weren't wrapped in a
+     * Fallback: catches raw client failures that weren't wrapped in a
      * DownstreamServiceException by the caller. Service name isn't
      * known here, so it's omitted rather than guessed.
      */
-    @ExceptionHandler(feign.FeignException.class)
-    public ResponseEntity<ErrorResponse> handleFeignException(
-            feign.FeignException ex,
+    @ExceptionHandler(org.springframework.web.client.RestClientException.class)
+    public ResponseEntity<ErrorResponse> handleRestClientException(
+            org.springframework.web.client.RestClientException ex,
             HttpServletRequest request) {
         log.warn("Downstream service call failed: {} {} -> {}",
                 request.getMethod(), request.getRequestURI(), ex.getMessage());
@@ -207,7 +207,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Catches raw connection failures that occur outside Feign's own
+     * Catches raw connection failures that occur outside the HTTP clients' own
      * wrapping (e.g. a direct socket/HTTP client call elsewhere).
      * Same rationale as above: concise log, no stack trace spam.
      */

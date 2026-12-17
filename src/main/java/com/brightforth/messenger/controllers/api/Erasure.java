@@ -1,18 +1,13 @@
 package com.brightforth.messenger.controllers.api;
 
+import com.brightforth.messenger.clients.AuthInternalClient;
 import com.brightforth.messenger.services.Blocks;
 import com.brightforth.messenger.services.storage.FileStorage;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.Date;
 import java.util.Map;
 import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -32,13 +27,12 @@ public class Erasure {
 
     private final MongoTemplate mongo;
     private final FileStorage files;
-    private final String internalKey;
-    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+    private final AuthInternalClient auth;
 
-    public Erasure(MongoTemplate mongo, FileStorage files, @Value("${internal.api-key}") String internalKey) {
+    public Erasure(MongoTemplate mongo, FileStorage files, AuthInternalClient auth) {
         this.mongo = mongo;
         this.files = files;
-        this.internalKey = internalKey;
+        this.auth = auth;
     }
 
     @Scheduled(fixedDelay = 600000, initialDelay = 60000)
@@ -56,13 +50,10 @@ public class Erasure {
     }
 
     public synchronized int sweep() throws Exception {
-        String base = System.getenv().getOrDefault("AUTH_SERVICE_URL", "http://localhost:9101").replaceAll("/+$", "");
-        HttpRequest req = HttpRequest.newBuilder(URI.create(base + "/internal/erasures"))
-                .timeout(Duration.ofSeconds(10)).header("X-Internal-Api-Key", internalKey).GET().build();
-        HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
-        if (res.statusCode() != 200) throw new IllegalStateException("auth answered " + res.statusCode());
+        String body = auth.erasures();
+        if (body == null) return 0;
         int n = 0;
-        for (String id : res.body().lines().filter(l -> !l.isBlank()).toList()) {
+        for (String id : body.lines().filter(l -> !l.isBlank()).toList()) {
             if (mongo.exists(by("userId", id), DONE)) continue;
             erase(id);
             mongo.insert(new Document("userId", id).append("at", new Date()), DONE);

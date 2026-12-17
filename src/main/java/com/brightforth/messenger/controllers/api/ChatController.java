@@ -149,7 +149,7 @@ public class ChatController {
         UserSummaryResponse user;
         try {
             user = authServiceClient.getCurrentUser(authHeader);
-        } catch (feign.FeignException e) {
+        } catch (org.springframework.web.client.RestClientException e) {
             throw new DownstreamServiceException("auth-service", "Failed to resolve current user", e);
         }
         if (user == null || user.getId() == null) {
@@ -173,7 +173,7 @@ public class ChatController {
         try {
             UserSummaryResponse summary = authServiceClient.getUserSummary(userId, authHeader);
             return summary != null ? summary.getEmail() : null;
-        } catch (feign.RetryableException e) {
+        } catch (org.springframework.web.client.ResourceAccessException e) {
             throw new DownstreamServiceException("auth-service", "Failed to resolve user email", e);
         } catch (Exception e) {
             log.warn("Could not resolve email for userId {}: {}", userId, e.getMessage());

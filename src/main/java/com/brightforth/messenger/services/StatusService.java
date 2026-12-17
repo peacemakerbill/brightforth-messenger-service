@@ -161,7 +161,7 @@ public class StatusService {
         List<UserSummaryResponse> following;
         try {
             following = authServiceClient.getMyFollowing(authToken);
-        } catch (feign.FeignException e) {
+        } catch (org.springframework.web.client.RestClientException e) {
             throw new DownstreamServiceException("auth-service", "Could not load the people you follow", e);
         }
         Map<String, UserSummaryResponse> people = new LinkedHashMap<>();

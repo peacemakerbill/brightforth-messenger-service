@@ -7,7 +7,7 @@ import lombok.Getter;
  * fails - connection refused, timeout, or an error response.
  *
  * Carries the service name explicitly rather than relying on parsing
- * it out of a Feign exception message or URL, so the API response can
+ * it out of a client exception message or URL, so the API response can
  * expose it as a clean, structured field.
  */
 @Getter

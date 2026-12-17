@@ -12,7 +12,7 @@ import java.security.Principal;
  *
  * getName() returns the userId so every existing call site
  * (principal.getName()) keeps working completely unchanged. getToken()
- * is the new addition, used only where a downstream Feign call needs the
+ * is the new addition, used only where a downstream call needs the
  * real JWT (e.g. sender enrichment in MessageService).
  */
 public class WebSocketPrincipal implements Principal {

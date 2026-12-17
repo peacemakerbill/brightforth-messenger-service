@@ -848,7 +848,7 @@ public class MessageService {
             // background retry job (retryFailedMessages), which runs
             // outside any HTTP request context and has no JWT to use.
             // Skip the enrichment call entirely rather than making a
-            // Feign request that's guaranteed to fail.
+            // request that's guaranteed to fail.
             response.setSenderName(response.getCall() != null && response.getCall().getInitiatorName() != null
                     ? response.getCall().getInitiatorName() : "Unknown User");
         } else {

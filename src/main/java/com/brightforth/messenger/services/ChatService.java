@@ -136,7 +136,7 @@ public class ChatService {
      * @param authToken   the caller's raw "Bearer &lt;jwt&gt;" header, forwarded
      *                    to auth-service for enrichment (sender names, other
      *                    participant's full profile). Must be the real token -
-     *                    NOT the userId - since it's used for actual Feign auth.
+     *                    NOT the userId - since it's used for actual auth-service calls.
      * @param currentUser the already-resolved profile of the logged-in user
      *                    (fetched once by the controller via /directory/me),
      *                    passed through here to avoid re-fetching it per chat.

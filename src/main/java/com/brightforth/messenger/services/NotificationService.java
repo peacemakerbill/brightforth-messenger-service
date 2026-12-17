@@ -1,6 +1,6 @@
 package com.brightforth.messenger.services;
 
-import com.brightforth.messenger.clients.AuthServiceClient;
+import com.brightforth.messenger.clients.AuthInternalClient;
 import com.brightforth.messenger.dto.request.UserEmailRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +22,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class NotificationService {
 
-    private final AuthServiceClient authServiceClient;
+    private final AuthInternalClient authInternalClient;
 
     @Value("${auth.service.api-key:}")
     private String apiKey;
@@ -57,8 +57,8 @@ public class NotificationService {
             return;
         }
         try {
-            authServiceClient.sendUserEmail(
-                    new UserEmailRequest(userId, subject, title, message, details, buttonLabel, buttonPath, icon), apiKey);
+            authInternalClient.sendUserEmail(
+                    new UserEmailRequest(userId, subject, title, message, details, buttonLabel, buttonPath, icon));
         } catch (Exception e) {
             log.warn("Email to user {} could not be requested ({})", userId, e.getClass().getSimpleName());
         }
