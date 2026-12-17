@@ -46,6 +46,7 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ChatRepository chatRepository;
     private final ChatService chatService;
+    private final com.brightforth.messenger.hub.push.PushSender push;
     private final com.brightforth.messenger.hub.safety.Blocks blocks;
     private final UserService userService;
     private final RealtimePublisher realtimePublisher;
@@ -200,6 +201,8 @@ public class MessageService {
         if (attachment != null) {
             attachmentService.linkMessage(attachment.getId(), savedMessage.getId());
         }
+
+        push.message(savedMessage);
 
         // STEP 2: Update delivery state
         savedMessage.setDeliveryState(MessageDeliveryState.DELIVERED_TO_DB);

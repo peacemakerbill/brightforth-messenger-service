@@ -84,6 +84,7 @@ public class CallService {
 
     private final CallRepository callRepository;
     private final CallMessageRepository callMessageRepository;
+    private final com.brightforth.messenger.hub.push.PushSender push;
     private final com.brightforth.messenger.hub.safety.Blocks blocks;
     private final CallRecordingRepository callRecordingRepository;
     private final CallSettingsService callSettings;
@@ -189,7 +190,7 @@ public class CallService {
         }
 
         for (String id : invitees) {
-            publish(saved, CallEventType.INCOMING, me.getId(), id, List.of(id));
+            publish(saved, CallEventType.INCOMING, me.getId(), id, List.of(id)); push.call(saved, id);
         }
         return joinResponse(saved, me.getId(), UserNames.full(me), me.getProfilePictureUrl());
     }
@@ -595,7 +596,7 @@ public class CallService {
         result.setCall(toResponse(saved));
         if (!invited.isEmpty()) {
             for (String id : invited) {
-                publish(saved, CallEventType.INCOMING, me.getId(), id, List.of(id));
+                publish(saved, CallEventType.INCOMING, me.getId(), id, List.of(id)); push.call(saved, id);
             }
             Set<String> others = new LinkedHashSet<>(saved.everyoneIds());
             others.removeAll(invited);
