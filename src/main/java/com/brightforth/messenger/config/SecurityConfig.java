@@ -58,7 +58,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/console", "/console/", "/console/*").permitAll()
-                .requestMatchers("/health", "/error", "/ws/chat", "/ws-messenger").permitAll()
+                .requestMatchers("/health", "/error", "/ws-messenger").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/attachments/*/content", "/api/v1/calls/recordings/*/file", "/api/v1/media/files/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/calls/livekit-webhook").permitAll()
                 .requestMatchers("/internal/**").hasRole("INTERNAL")

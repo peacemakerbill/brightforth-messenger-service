@@ -155,19 +155,6 @@ Generated from the controllers. Request and response bodies are in the Postman c
 | `DELETE` | `/api/v1/messages/{messageId}` |
 | `DELETE` | `/api/v1/messages/{messageId}/me` |
 
-## MessengerController
-
-| Method | Path |
-|---|---|
-| `POST` | `/api/v1/conversations` |
-| `GET` | `/api/v1/conversations` |
-| `GET` | `/api/v1/conversations/{id}/messages` |
-| `POST` | `/api/v1/conversations/{id}/messages` |
-| `POST` | `/api/v1/conversations/{id}/call` |
-| `POST` | `/api/v1/meetings` |
-| `GET` | `/api/v1/meetings` |
-| `POST` | `/api/v1/meetings/{id}/token` |
-
 ## NotificationController
 
 | Method | Path |

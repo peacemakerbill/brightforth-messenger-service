@@ -26,7 +26,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9103`.
 <img src="docs/assets/flow.svg" width="100%" alt="How the Messenger Service works">
 
 - Direct chats and groups with invite links and QR codes
-- Live delivery over `/ws/chat`, with Redis fan-out when you run several instances
+- Live delivery over a STOMP WebSocket at `/ws-messenger`, with Redis fan-out when you run several instances
 - Replies, reactions, pins, stars, search and disappearing messages
 - File uploads and voice notes with expiring signed links
 - Statuses, live location, notifications
@@ -143,7 +143,7 @@ The endpoints you will use most:
 | `POST` | `/api/v1/attachments` | Upload a file |
 | `POST` | `/api/v1/calls` | Start a call |
 | `GET` | `/api/v1/status/feed` | Statuses from people I follow |
-| `WS` | `/ws/chat` | Live messages and events |
+| `WS` | `/ws-messenger` | Live messages and events (STOMP) |
 
 Every route is listed in [docs/api.md](docs/api.md). A Postman collection is in [`postman/`](postman/).
 
@@ -213,7 +213,7 @@ Starting configurations are included. They have not all been exercised against t
 
 | Problem | What to check |
 |---|---|
-| Messages only appear after a refresh | The WebSocket is not connecting. Behind a proxy, make sure upgrades are allowed on `/ws/chat` |
+| Messages only appear after a refresh | The WebSocket is not connecting. Behind a proxy, make sure upgrades are allowed on `/ws-messenger` |
 | Calls connect but there is no video on mobile data | TURN or the UDP ports are not reachable. See `deploy/livekit/README.md` |
 | Users on different instances cannot see each other's messages | Set `REDIS_URL` to the same Redis on every instance |
 | `401` on every request | The token has expired, or `JWT_PUBLIC_KEY` does not match the key pair the auth service signs with |
