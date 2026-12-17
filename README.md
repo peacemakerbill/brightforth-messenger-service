@@ -40,6 +40,8 @@ Conversations for Brightforth. Messages are stored in MongoDB and pushed over a 
 | **Statuses** | Text or media that disappears, visible to followers, with views, likes, reactions and comments |
 | **Calls** | One to one and group voice or video on LiveKit: ringing, decline, screen share, in-call chat, host controls, call links |
 | **Live events** | STOMP at `/ws-messenger`. The JWT travels in the CONNECT frame and each person can only subscribe to their own queues |
+| **More** | Voice notes, search, pinned and starred messages, disappearing messages, live location, push notifications |
+| **Safety** | Block, report and a moderator queue. Deleted accounts are removed from the messenger too |
 | **Meetings** | Schedule, invite and join |
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
@@ -122,6 +124,7 @@ Values are read from the environment or from a `.env` file in the project root. 
 | `LIVEKIT_URL` | LiveKit signalling URL, `ws://localhost:9107` locally |
 | `LIVEKIT_API_KEY` | LiveKit API key. Same as in `brightforth/.env` |
 | `LIVEKIT_API_SECRET` | LiveKit API secret, 32+ characters. Same as in `brightforth/.env` |
+| `REDIS_URL` | Optional. Set it when more than one instance runs, so live events and presence are shared |
 | `CONSOLE_ENABLED` | Serves the browser console at `/console`. Defaults to `true`, set `false` in production |
 
 
@@ -229,11 +232,7 @@ brightforth-messenger-service
 Brightforth is an early version. Not built yet in this service:
 
 - [ ] End to end encryption
-- [ ] Attachments and voice notes
-- [ ] Read receipts and typing indicators
-- [ ] Push notifications
-- [ ] Multi-instance WebSocket fan-out through Redis
-- [ ] TURN server for restrictive networks
+- [ ] Production LiveKit with TURN, tested on real networks (config is in `deploy/livekit/`)
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 

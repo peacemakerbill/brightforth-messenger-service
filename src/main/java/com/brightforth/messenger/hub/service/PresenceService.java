@@ -30,7 +30,8 @@ public class PresenceService {
      * connecting doesn't re-broadcast, since they're already online.
      */
     public void registerConnect(String userId) {
-        int count = sessions.merge(userId, 1, Integer::sum);
+        int local = sessions.merge(userId, 1, Integer::sum);
+        long count = realtimePublisher.sockets(userId, 1, local);
         if (count == 1) {
             userOnline(userId);
         } else {
@@ -47,7 +48,8 @@ public class PresenceService {
      */
     public void registerDisconnect(String userId) {
         Integer count = sessions.computeIfPresent(userId, (k, n) -> n <= 1 ? null : n - 1);
-        if (count == null) {
+        long everywhere = realtimePublisher.sockets(userId, -1, count == null ? 0 : count);
+        if (everywhere == 0) {
             userOffline(userId);
         } else {
             log.debug("User {} still has {} concurrent session(s) - staying online", userId, count);

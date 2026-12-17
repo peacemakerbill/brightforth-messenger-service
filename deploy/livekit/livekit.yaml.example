@@ -1,0 +1,17 @@
+# Production LiveKit. Copy to livekit.yaml on the server and replace every CHANGE_ME.
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 60000
+  use_external_ip: true
+keys:
+  # The same pair as LIVEKIT_API_KEY and LIVEKIT_API_SECRET in the messenger service's environment
+  CHANGE_ME_KEY: CHANGE_ME_SECRET_AT_LEAST_32_CHARACTERS
+turn:
+  enabled: true
+  domain: turn.CHANGE_ME.example.com
+  tls_port: 5349
+  udp_port: 3478
+  cert_file: /certs/fullchain.pem
+  key_file: /certs/privkey.pem
