@@ -15,6 +15,27 @@
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 
+## Project structure
+
+The code follows MVC, under `src/main/java/com/brightforth/messenger/`:
+
+| Package | What goes in it |
+|---|---|
+| `controllers` | HTTP endpoints. They read the request, call a service or model and return the response |
+| `services` | Business logic |
+| `models` | Data stored in MongoDB |
+| `models/enums` | Enums |
+| `repositories` | Database access |
+| `dto` | Request, response and socket payload shapes |
+| `clients` | Calls to other services and providers |
+| `config` | Spring configuration |
+| `security` | Authentication, tokens and access checks |
+| `exceptions` | Error types and error handling |
+| `events` | Application and socket event listeners |
+| `utils` | Small helpers with no state |
+
+Code from the first version of the messenger sits in `legacy` subpackages, so it is easy to tell apart and to remove later.
+
 ## <img src="docs/assets/icons/target.svg" width="30" height="30" align="top" alt=""/> At a glance
 
 Conversations for Brightforth. Messages are stored in MongoDB and pushed over a WebSocket, while audio, video and screen sharing run through a self-hosted LiveKit server.

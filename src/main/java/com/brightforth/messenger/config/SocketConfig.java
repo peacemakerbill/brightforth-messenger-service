@@ -1,6 +1,6 @@
 package com.brightforth.messenger.config;
 
-import com.brightforth.messenger.chat.ChatSocket;
+import com.brightforth.messenger.services.legacy.ChatSocket;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
