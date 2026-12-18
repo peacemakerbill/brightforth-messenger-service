@@ -168,7 +168,12 @@ Settings are read from environment variables, or from `.env` in the project root
 | `LIVEKIT_API_KEY` | for calls |  | Must match the LiveKit server |
 | `LIVEKIT_API_SECRET` | for calls |  | At least 32 characters. Must match the LiveKit server |
 | `REDIS_URL` | several instances |  | For example `redis://localhost:6379`. Leave empty for a single instance |
-| `STORAGE_ROOT` | no | `~/.brightforth/messenger-storage` | Where uploads are written. **Use a persistent volume in production** |
+| `STORAGE_MODE` | no | `LOCAL` | `LOCAL` for a folder on this machine, `NETWORK` for a mounted share such as a NAS |
+| `STORAGE_ROOT` | no | `~/MyProjects/file-storage/BrightForth` | The shared folder in `LOCAL` mode. This service writes to its own `messenger` folder inside it. **Use a persistent volume in production** |
+| `STORAGE_NETWORK_MOUNT_PATH` | in `NETWORK` mode |  | Where the share is mounted, for example `/mnt/nas`. The service never mounts it |
+| `STORAGE_NETWORK_DIRECTORY` | no | `BrightForth` | The folder inside the share. This service adds `messenger` |
+| `STORAGE_NETWORK_REQUIRE_MOUNT` | no | `true` | Refuse to write unless the mount path really is a network share |
+| `STORAGE_ALLOWED_ROOTS` | no | the two folders above | Folders an administrator may choose in the console, separated by commas |
 | `STORAGE_PUBLIC_BASE_URL` | production | `http://localhost:9103` | Public address used to build file links |
 | `STORAGE_SIGNING_SECRET` | production |  | Secret for signing file links |
 | `STORAGE_MAX_FILE_SIZE` | no | `50MB` | Largest single upload |

@@ -72,7 +72,13 @@ calls:
 
 storage:
   mode: ${STORAGE_MODE:LOCAL}
-  root: ${STORAGE_ROOT:${user.home}/.brightforth/messenger-storage}
+  root: ${STORAGE_ROOT:${user.home}/MyProjects/file-storage/BrightForth}/messenger
+  allowed-roots: ${STORAGE_ALLOWED_ROOTS:${STORAGE_ROOT:${user.home}/MyProjects/file-storage/BrightForth},${STORAGE_NETWORK_MOUNT_PATH:/mnt/brightforth}}
+  network:
+    protocol: ${STORAGE_NETWORK_PROTOCOL:SMB}
+    mount-path: ${STORAGE_NETWORK_MOUNT_PATH:}
+    directory: ${STORAGE_NETWORK_DIRECTORY:BrightForth}/messenger
+    require-mount: ${STORAGE_NETWORK_REQUIRE_MOUNT:true}
   public-base-url: ${STORAGE_PUBLIC_BASE_URL:http://localhost:9103}
   max-file-size: ${STORAGE_MAX_FILE_SIZE:50MB}
   url-ttl: ${STORAGE_URL_TTL:6h}

@@ -131,6 +131,9 @@ public class StorageSettingsService {
         } catch (IllegalStateException | IllegalArgumentException ignored) {
             // .env describes nothing usable
         }
+        // Before the shared storage folder, messenger files were kept here by default.
+        Path legacy = java.nio.file.Paths.get(System.getProperty("user.home"), ".brightforth", "messenger-storage").toAbsolutePath().normalize();
+        if (!legacy.equals(current) && !out.contains(legacy) && Files.isDirectory(legacy)) out.add(legacy);
         return out;
     }
 
