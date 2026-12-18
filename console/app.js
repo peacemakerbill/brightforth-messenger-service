@@ -158,7 +158,8 @@ const hubPages = [
         await enter(() => hub('POST', `/calls/links/${encodeURIComponent(code)}/join`, {}));
       }),
       h('div', {class: 'card'}, h('h3', {}, 'Call links'), h('div', {class: 'row'}, btn('Create a video call link', async () => {
-        const c = await hub('POST', '/calls/links', {type: 'VIDEO'}); prompt('Share this link', c.linkUrl);
+        const c = await hub('POST', '/calls/links', {type: 'VIDEO'}); const v = await dialog('Share this link', {fields: [{name: 'link', label: 'Link', value: c.linkUrl}], ok: 'Copy link', cancel: 'Close'});
+        if (v && navigator.clipboard) { await navigator.clipboard.writeText(c.linkUrl); toast('Link copied'); }
       }, 'alt'))),
       ...(rows.length ? rows.map(c => h('div', {class: 'card'}, h('h3', {}, c.title || `${c.type === 'VIDEO' ? 'Video' : 'Voice'} call`),
         h('div', {class: 'muted'}, c.status.toLowerCase() + (c.durationSeconds ? `, ${c.durationSeconds}s` : '')))) : [empty('No calls yet.')])];
