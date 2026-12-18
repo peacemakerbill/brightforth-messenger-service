@@ -13,6 +13,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9103`.
 ## Contents
 
 - [What it does](#what-it-does)
+- [How it works](#how-it-works)
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
 - [API](#api)
@@ -32,6 +33,58 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9103`.
 - Statuses, live location, notifications
 - Voice and video calls, call links and optional recording
 - Blocking, reporting and per-user data export
+
+<img src="docs/assets/divider.svg" width="100%" alt="">
+
+## How it works
+
+Messages travel over one WebSocket that speaks STOMP. REST is used for everything that is not live: opening chats, uploading files and starting calls.
+
+### Sending a message
+
+<img src="docs/assets/seq-send.svg" width="100%" alt="Sequence: send a message with delivery and read receipts">
+
+The token is checked once, when the socket connects. Every person then has their own queues:
+
+| Queue | What arrives |
+|---|---|
+| `/user/queue/messages` | Messages for you |
+| `/user/queue/delivery-status` | Delivered, for the messages you sent |
+| `/user/queue/read-receipts` | Read, for the messages you sent |
+| `/user/queue/reactions` | Reactions on a message |
+| `/user/queue/typing` | Someone is typing |
+| `/user/queue/groups` | Group changes |
+| `/user/queue/notifications` | Alerts, such as an incoming call |
+| `/user/queue/errors` | A message that could not be handled |
+
+The application destinations are `/app/chat.sendMessage`, `/app/chat.typing`, `/app/chat.read` and `/app/call.ringing`. When several copies of the service run, Redis passes each event between them so the right connection hears it.
+
+### Voice and video calls
+
+<img src="docs/assets/seq-call.svg" width="100%" alt="Sequence: a call with LiveKit">
+
+This service decides who may join a call and mints the LiveKit token, but the audio and video never pass through it. They go straight between each phone and LiveKit.
+
+```mermaid
+stateDiagram-v2
+    [*] --> RINGING
+    RINGING --> ACTIVE : answered
+    RINGING --> DECLINED : callee declines
+    RINGING --> CANCELLED : caller hangs up
+    RINGING --> MISSED : nobody answers
+    ACTIVE --> ENDED : the call is over
+```
+
+### What is stored
+
+| Collection | Holds |
+|---|---|
+| `Chat`, `Message`, `MessageReaction` | Direct chats, their messages and reactions |
+| `Group`, `GroupMember`, `GroupInvite` | Groups, who is in them and open invitations |
+| `Attachment`, `StorageSettings` | Uploaded files and where they are kept |
+| `Status`, `StatusActivity`, `StatusComment` | Statuses, who viewed them and replies |
+| `Call`, `CallMessage`, `CallRecording`, `CallSettings` | Calls, chat during a call, recordings and per-person options |
+| `UserPresence`, `UserNotification` | Who is online, and alerts waiting to be read |
 
 ## Getting started
 
