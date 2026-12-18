@@ -56,6 +56,71 @@
       "type": "java.lang.Boolean",
       "description": "Whether the browser console is served at /console. Turn off in production. Env: CONSOLE_ENABLED.",
       "defaultValue": true
+    },
+    {
+      "name": "auth.service.url",
+      "type": "java.lang.String",
+      "description": "Base URL of the auth service, asked for user details and sign-in status. Env: AUTH_SERVICE_URL.",
+      "defaultValue": "http://localhost:9101"
+    },
+    {
+      "name": "auth.service.api-key",
+      "type": "java.lang.String",
+      "description": "Key the auth service presents on the /internal chat routes. It is set from INTERNAL_API_KEY and must equal it."
+    },
+    {
+      "name": "notifications.email-enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the service asks the auth service to send emails about mentions and new messages. Env: NOTIFICATION_EMAILS_ENABLED.",
+      "defaultValue": true
+    },
+    {
+      "name": "notifications.mention-email-cooldown-minutes",
+      "type": "java.lang.Integer",
+      "description": "At most one mention email per person and chat in this many minutes. The in-app notification is always sent.",
+      "defaultValue": 5
+    },
+    {
+      "name": "notifications.mention-all-email-max-members",
+      "type": "java.lang.Integer",
+      "description": "An @all in a group bigger than this still notifies everyone in the app but sends no emails.",
+      "defaultValue": 100
+    },
+    {
+      "name": "message.edit-window-hours",
+      "type": "java.lang.Integer",
+      "description": "Hours a sender may edit a message after sending it. 0 turns editing off. Env: MESSAGE_EDIT_WINDOW_HOURS.",
+      "defaultValue": 1
+    },
+    {
+      "name": "location.live-min-minutes",
+      "type": "java.lang.Integer",
+      "description": "The shortest time a live location can be shared for, in minutes. Env: LOCATION_LIVE_MIN_MINUTES.",
+      "defaultValue": 1
+    },
+    {
+      "name": "location.live-max-minutes",
+      "type": "java.lang.Integer",
+      "description": "The longest time a live location can be shared for, in minutes. Env: LOCATION_LIVE_MAX_MINUTES.",
+      "defaultValue": 1440
+    },
+    {
+      "name": "location.live-update-min-seconds",
+      "type": "java.lang.Integer",
+      "description": "Location updates closer together than this are answered with the current point and otherwise ignored. Env: LOCATION_LIVE_UPDATE_MIN_SECONDS.",
+      "defaultValue": 2
+    },
+    {
+      "name": "calls.manage-interval-ms",
+      "type": "java.lang.Long",
+      "description": "How often, in milliseconds, the service checks that the LiveKit server it manages is healthy. Used only when calls.manage-server is true.",
+      "defaultValue": 30000
+    },
+    {
+      "name": "REDIS_URL",
+      "type": "java.lang.String",
+      "description": "Redis address. With it, live events go through Redis so every instance delivers them and open sockets are counted together. Empty keeps events inside one instance.",
+      "defaultValue": ""
     }
   ]
 }
