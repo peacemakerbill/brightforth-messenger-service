@@ -43,7 +43,7 @@ notifications:
   email-enabled: ${NOTIFICATION_EMAILS_ENABLED:true}
 
 message:
-  edit-window-hours: ${MESSAGE_EDIT_WINDOW_HOURS:1}
+  edit-window-hours: ${MESSAGE_EDIT_WINDOW_HOURS:48}
 
 location:
   live-min-minutes: ${LOCATION_LIVE_MIN_MINUTES:1}

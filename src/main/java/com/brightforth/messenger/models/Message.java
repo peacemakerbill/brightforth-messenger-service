@@ -95,6 +95,8 @@ public class Message {
     private List<String> mentionedUserIds = new ArrayList<>();
     // True when the text tags everyone with @all. Only groups can do this.
     private boolean mentionAll = false;
+    // True when this message is a copy of one sent in another chat.
+    private boolean forwarded = false;
 
     // Emoji reactions: emoji -> ids of the users who reacted with it. Each user has at most one reaction.
     private Map<String, List<String>> reactions = new LinkedHashMap<>();

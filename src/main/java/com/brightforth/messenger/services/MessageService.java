@@ -188,6 +188,7 @@ public class MessageService {
         message.setReplyToMessageId(chatMessage.getReplyToMessageId());
         message.setMentionedUserIds(new ArrayList<>(chatMessage.getMentionedUserIds() == null ? List.of() : chatMessage.getMentionedUserIds()));
         message.setMentionAll(chatMessage.isMentionAll());
+        message.setForwarded(chatMessage.isForwarded());
         
         // Mark as pending for delivery
         message.setDeliveryState(MessageDeliveryState.PENDING);
@@ -624,6 +625,61 @@ public class MessageService {
         }
     }
 
+    // ===== FORWARDING =====
+
+    private static final int MOST_FORWARD_CHATS = 10;
+
+    /**
+     * Sends a copy of a message to other chats of the person forwarding it. A file is copied, so deleting the original
+     * later does not take it away from where it was forwarded. The copies are marked as forwarded. A call line cannot
+     * be forwarded, and a location goes as the text that describes it.
+     */
+    public List<MessageResponse> forward(String messageId, String userId, List<String> chatIds, String authToken) {
+        Message source = messageRepository.findById(messageId)
+                .orElseThrow(() -> HttpStatusException.notFound("MESSAGE_NOT_FOUND", "Message not found"));
+        if (!chatService.canAccessChat(source.getChatId(), userId)) {
+            throw HttpStatusException.forbidden("You are not a member of this chat");
+        }
+        boolean hiddenForYou = source.getDeletedForUsers() != null && source.getDeletedForUsers().contains(userId);
+        if (source.isDeletedForEveryone() || hiddenForYou) {
+            throw HttpStatusException.badRequest("This message is no longer available");
+        }
+        if (source.getMessageType() == MessageType.CALL) {
+            throw HttpStatusException.badRequest("Call lines cannot be forwarded");
+        }
+        List<String> targets = chatIds == null ? List.of()
+                : chatIds.stream().filter(id -> id != null && !id.isBlank()).distinct().toList();
+        if (targets.isEmpty()) {
+            throw HttpStatusException.badRequest("Choose at least one chat to forward to");
+        }
+        if (targets.size() > MOST_FORWARD_CHATS) {
+            throw HttpStatusException.badRequest("You can forward to at most " + MOST_FORWARD_CHATS + " chats at a time");
+        }
+        for (String target : targets) {
+            if (!chatService.canAccessChat(target, userId)) {
+                throw HttpStatusException.forbidden("You are not a member of one of those chats");
+            }
+        }
+
+        List<MessageResponse> sent = new ArrayList<>();
+        for (String target : targets) {
+            ChatMessage copy = new ChatMessage();
+            copy.setChatId(target);
+            copy.setSenderId(userId);
+            copy.setForwarded(true);
+            copy.setContent(source.getContent());
+            copy.setMessageType(MessageType.TEXT);
+            if (source.getAttachmentId() != null && !source.getAttachmentId().isBlank()) {
+                copy.setAttachmentId(attachmentService.copyTo(source.getAttachmentId(), target, userId));
+            } else if (source.getMediaUrl() != null && source.getMessageType() != MessageType.LOCATION) {
+                copy.setMediaUrl(source.getMediaUrl());
+                copy.setMessageType(source.getMessageType());
+            }
+            sent.add(sendMessage(copy, authToken));
+        }
+        return sent;
+    }
+
     // ===== REACTIONS =====
 
     private static final int MAX_DISTINCT_REACTIONS = 50;
@@ -841,6 +897,7 @@ public class MessageService {
         response.setReplyToMessageId(message.getReplyToMessageId());
         response.setMentionedUserIds(message.getMentionedUserIds());
         response.setMentionAll(message.isMentionAll());
+        response.setForwarded(message.isForwarded());
         response.setReactions(message.getReactions() == null ? new java.util.LinkedHashMap<>() : message.getReactions());
 
         if (authToken == null || authToken.isBlank()) {

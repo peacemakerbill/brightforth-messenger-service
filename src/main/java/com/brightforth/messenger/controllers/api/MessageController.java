@@ -1,6 +1,7 @@
 package com.brightforth.messenger.controllers.api;
 
 import com.brightforth.messenger.dto.request.EditMessageRequest;
+import com.brightforth.messenger.dto.request.ForwardMessageRequest;
 import com.brightforth.messenger.dto.request.LocationUpdateRequest;
 import com.brightforth.messenger.dto.request.ReactionRequest;
 import com.brightforth.messenger.dto.request.SendMessageRequest;
@@ -186,6 +187,16 @@ public class MessageController {
         String userId = currentUserResolver.resolve(authHeader).getId();
         return ResponseEntity.ok(messageService.editMessage(
                 messageId, userId, request.getContent(), request.getMentionedUserIds(), request.getMentionAll(), authHeader));
+    }
+
+    /** Sends a copy of a message to one or more of your chats. */
+    @PostMapping("/{messageId}/forward")
+    public ResponseEntity<List<MessageResponse>> forward(
+            @PathVariable String messageId,
+            @RequestBody ForwardMessageRequest request,
+            @RequestHeader("Authorization") String authHeader) {
+        String userId = currentUserResolver.resolve(authHeader).getId();
+        return ResponseEntity.ok(messageService.forward(messageId, userId, request.getChatIds(), authHeader));
     }
 
     /** React to a message with an emoji. Replaces your earlier reaction on it. */

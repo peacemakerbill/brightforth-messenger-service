@@ -90,7 +90,7 @@
       "name": "message.edit-window-hours",
       "type": "java.lang.Integer",
       "description": "Hours a sender may edit a message after sending it. 0 turns editing off. Env: MESSAGE_EDIT_WINDOW_HOURS.",
-      "defaultValue": 1
+      "defaultValue": 48
     },
     {
       "name": "location.live-min-minutes",

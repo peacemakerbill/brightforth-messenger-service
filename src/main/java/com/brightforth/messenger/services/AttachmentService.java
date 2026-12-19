@@ -174,6 +174,34 @@ public class AttachmentService {
         return claimed;
     }
 
+    /**
+     * Makes a separate copy of a sent file for another chat, ready to be claimed by a message there. The copy stands
+     * alone, so deleting the original message later does not remove it.
+     */
+    public String copyTo(String attachmentId, String chatId, String userId) {
+        Attachment source = attachmentRepository.findById(attachmentId)
+                .filter(a -> a.getStatus() == AttachmentStatus.ATTACHED)
+                .orElseThrow(() -> HttpStatusException.notFound("ATTACHMENT_NOT_FOUND", "The file is no longer available"));
+        StoredFile stored;
+        try (InputStream in = java.nio.file.Files.newInputStream(fileStorage.open(source.getStoragePath()))) {
+            stored = fileStorage.store(in, chatId, props.getMaxFileSize().toBytes());
+        } catch (IOException e) {
+            throw HttpStatusException.notFound("ATTACHMENT_NOT_FOUND", "The file is no longer available");
+        }
+        Attachment copy = new Attachment();
+        copy.setChatId(chatId);
+        copy.setUploaderId(userId);
+        copy.setFileName(source.getFileName());
+        copy.setMimeType(source.getMimeType());
+        copy.setSize(stored.size());
+        copy.setSha256(stored.sha256());
+        copy.setCategory(source.getCategory());
+        copy.setStoragePath(stored.relativePath());
+        copy.setStatus(AttachmentStatus.UPLOADED);
+        copy.setCreatedAt(LocalDateTime.now());
+        return attachmentRepository.save(copy).getId();
+    }
+
     /** Puts a claimed upload back when the message could not be saved. */
     public void release(String attachmentId) {
         mongoTemplate.updateFirst(

@@ -45,4 +45,6 @@ public class ChatMessage {
     private java.util.List<String> mentionedUserIds;
     // True when the text tags everyone with @all (the server only honours it in groups)
     private boolean mentionAll;
+    // Set by the server when a message is forwarded. Never taken from a client.
+    private boolean forwarded;
 }

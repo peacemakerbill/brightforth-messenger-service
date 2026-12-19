@@ -49,6 +49,8 @@ public class MessageResponse {
     private List<String> mentionedUserIds;
     // True when the text tags everyone with @all
     private boolean mentionAll;
+    // True when the message was forwarded from another chat
+    private boolean forwarded;
 
     // Emoji reactions: emoji -> ids of the users who reacted with it
     private Map<String, List<String>> reactions;
