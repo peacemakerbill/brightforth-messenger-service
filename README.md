@@ -184,6 +184,7 @@ Settings are read from environment variables, or from `.env` in the project root
 | `CALLS_RECORDINGS_DIR` | no | `~/.brightforth/recordings` | Where recordings are written |
 | `MESSAGE_EDIT_WINDOW_HOURS` | no | `1` | How long a message can be edited |
 | `STATUS_MAX_HOURS` | no | `24` | Longest a status can stay up |
+| `STATUS_MAX_VIDEO_SECONDS` | no | `60` | Longest video that can be posted as a status, until an administrator changes it in Messenger settings |
 | `NOTIFICATION_EMAILS_ENABLED` | no | `true` | Email notifications through the auth service |
 
 ## API

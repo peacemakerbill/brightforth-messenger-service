@@ -15,4 +15,5 @@ public class StatusSettingsResponse {
     private int textMaxLength;
     private int commentMaxLength;
     private boolean pastVisibleToFollowers;
+    private int maxVideoSeconds;
 }

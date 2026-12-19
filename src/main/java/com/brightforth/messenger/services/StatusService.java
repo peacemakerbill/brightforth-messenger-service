@@ -26,6 +26,7 @@ import com.brightforth.messenger.repositories.StatusCommentRepository;
 import com.brightforth.messenger.repositories.StatusRepository;
 import com.brightforth.messenger.utils.Emojis;
 import com.brightforth.messenger.utils.UserNames;
+import com.brightforth.messenger.utils.VideoLength;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -38,6 +39,8 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -74,11 +77,49 @@ public class StatusService {
     private final AuthServiceClient authServiceClient;
     private final RealtimePublisher realtimePublisher;
     private final StatusProperties props;
+    private final StatusSettingsService videoSettings;
 
 
     public StatusSettingsResponse settings() {
         return new StatusSettingsResponse(props.effectiveMax(), props.effectiveDefault(),
-                props.getTextMaxLength(), props.getCommentMaxLength(), props.isPastVisibleToFollowers());
+                props.getTextMaxLength(), props.getCommentMaxLength(), props.isPastVisibleToFollowers(),
+                videoSettings.maxVideoSeconds());
+    }
+
+    /** Administrators only: sets the longest video a person can post as a status. */
+    public StatusSettingsResponse updateVideoLimit(UserSummaryResponse admin, int seconds) {
+        if (admin == null || !"ADMIN".equalsIgnoreCase(admin.getRole())) {
+            throw HttpStatusException.forbidden("Only an administrator can change this");
+        }
+        if (seconds < StatusSettingsService.LEAST_SECONDS || seconds > StatusSettingsService.MOST_SECONDS) {
+            throw HttpStatusException.badRequest("Choose a length from " + StatusSettingsService.LEAST_SECONDS
+                    + " to " + StatusSettingsService.MOST_SECONDS + " seconds");
+        }
+        videoSettings.setMaxVideoSeconds(seconds, admin.getId());
+        return settings();
+    }
+
+    /**
+     * Refuses an MP4 or MOV video that is longer than the limit. The length is read from the file's header.
+     * Other kinds of video cannot be measured here, so they are accepted and the viewer stops them at the limit.
+     */
+    private void checkVideoLength(MultipartFile file) {
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
+        String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
+        boolean measurable = name.endsWith(".mp4") || name.endsWith(".mov") || name.endsWith(".m4v")
+                || type.equals("video/mp4") || type.equals("video/quicktime");
+        if (!measurable) return;
+        Double seconds;
+        try (InputStream in = file.getInputStream()) {
+            seconds = VideoLength.seconds(in);
+        } catch (IOException e) {
+            return;
+        }
+        int most = videoSettings.maxVideoSeconds();
+        if (seconds != null && seconds > most + 0.5) {
+            throw HttpStatusException.badRequest("Videos can be up to " + most + " seconds. This one is "
+                    + Math.round(seconds) + " seconds");
+        }
     }
 
     // ===== POSTING =====
@@ -96,6 +137,8 @@ public class StatusService {
         if (cleanText.length() > props.getTextMaxLength() || cleanCaption.length() > props.getTextMaxLength()) {
             throw HttpStatusException.badRequest("Text can be up to " + props.getTextMaxLength() + " characters");
         }
+
+        if (hasFile) checkVideoLength(file);
 
         Status status = new Status();
         status.setOwnerId(ownerId);

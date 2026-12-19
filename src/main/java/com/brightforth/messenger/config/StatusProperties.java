@@ -24,6 +24,9 @@ public class StatusProperties {
     /** The most characters in a comment on a status. */
     private int commentMaxLength = 300;
 
+    /** The longest video, in seconds, that can be posted as a status until an administrator changes it. */
+    private int maxVideoSeconds = 60;
+
     /** When true, followers can also open a person's past statuses. The owner always can. */
     private boolean pastVisibleToFollowers = false;
 

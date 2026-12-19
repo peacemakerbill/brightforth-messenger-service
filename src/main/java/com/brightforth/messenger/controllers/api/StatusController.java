@@ -3,6 +3,7 @@ package com.brightforth.messenger.controllers.api;
 import com.brightforth.messenger.dto.request.CreateStatusRequest;
 import com.brightforth.messenger.dto.request.ReactionRequest;
 import com.brightforth.messenger.dto.request.StatusCommentRequest;
+import com.brightforth.messenger.dto.request.StatusSettingsRequest;
 import com.brightforth.messenger.dto.response.StatusCommentResponse;
 import com.brightforth.messenger.dto.response.StatusGroupResponse;
 import com.brightforth.messenger.dto.response.StatusInsightsResponse;
@@ -40,6 +41,15 @@ public class StatusController {
     @GetMapping("/settings")
     public ResponseEntity<StatusSettingsResponse> settings() {
         return ResponseEntity.ok(statusService.settings());
+    }
+
+    /** Administrators only: sets the longest video that can be posted. */
+    @PutMapping("/settings")
+    public ResponseEntity<StatusSettingsResponse> changeSettings(
+            @RequestBody StatusSettingsRequest request,
+            @RequestHeader("Authorization") String authHeader) {
+        return ResponseEntity.ok(statusService.updateVideoLimit(
+                currentUserResolver.resolve(authHeader), request.getMaxVideoSeconds()));
     }
 
     /**

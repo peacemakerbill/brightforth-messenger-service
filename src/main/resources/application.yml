@@ -55,6 +55,7 @@ status:
   default-hours: ${STATUS_DEFAULT_HOURS:24}
   text-max-length: ${STATUS_TEXT_MAX_LENGTH:700}
   comment-max-length: ${STATUS_COMMENT_MAX_LENGTH:300}
+  max-video-seconds: ${STATUS_MAX_VIDEO_SECONDS:60}
   past-visible-to-followers: ${STATUS_PAST_VISIBLE_TO_FOLLOWERS:false}
 
 group-invite:
