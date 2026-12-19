@@ -856,6 +856,8 @@ public class MessageService {
                 UserSummaryResponse sender = userService.getUserSummary(message.getSenderId(), authToken);
                 response.setSenderName(UserNames.full(sender));
                 response.setSenderProfilePic(sender.getProfilePictureUrl());
+                String handle = sender.getUsername();
+                if (handle != null && !handle.isBlank() && !"Unknown".equals(handle)) response.setSenderUsername(handle);
             } catch (Exception e) {
                 log.warn("Failed to fetch sender details for {}", message.getSenderId());
                 response.setSenderName("Unknown User");

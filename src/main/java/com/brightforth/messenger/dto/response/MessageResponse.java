@@ -15,6 +15,7 @@ public class MessageResponse {
     private String chatId;
     private String senderId;
     private String senderName;
+    private String senderUsername;
     private String senderProfilePic;
 
     private MessageType messageType;

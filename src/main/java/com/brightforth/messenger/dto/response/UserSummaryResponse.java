@@ -13,6 +13,7 @@ public class UserSummaryResponse {
     private String firstName;
     private String lastName;
     private String profilePictureUrl;
+    private String coverUrl;
     private String displayName;
 
     /**
