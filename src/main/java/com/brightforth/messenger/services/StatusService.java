@@ -57,7 +57,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class StatusService {
 
-    private static final Pattern COLOR = Pattern.compile("^#[0-9a-fA-F]{6}$");
+    /** A flat colour such as #1B3A8A, or the id of one of the patterned and animated backgrounds, such as motion-aurora. */
+    private static final Pattern BACKGROUND = Pattern.compile("^(#[0-9a-fA-F]{6}|[a-z0-9-]{1,40})$");
 
     // Lists shown to the owner are capped so one very popular status stays quick to open
     private static final int PEOPLE_LIMIT = 200;
@@ -120,7 +121,7 @@ public class StatusService {
         } else {
             status.setType(StatusType.TEXT);
             status.setText(cleanText);
-            status.setBackgroundColor(backgroundColor != null && COLOR.matcher(backgroundColor.trim()).matches()
+            status.setBackgroundColor(backgroundColor != null && BACKGROUND.matcher(backgroundColor.trim()).matches()
                     ? backgroundColor.trim() : null);
         }
 

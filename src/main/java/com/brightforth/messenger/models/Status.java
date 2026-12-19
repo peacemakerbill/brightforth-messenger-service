@@ -27,7 +27,7 @@ public class Status {
     private String ownerId;
     private StatusType type = StatusType.TEXT;
 
-    // Text statuses: the words and the background colour they sit on
+    // Text statuses: the words and the background they sit on (a hex colour, or the id of a pattern or animation)
     private String text;
     private String backgroundColor;
 
