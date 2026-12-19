@@ -66,6 +66,12 @@ public class Call {
     private String linkCode;
     private LocalDateTime linkExpiresAt;
 
+    /** True once the person who made a call link removed it from their list of links. */
+    private boolean linkDeleted;
+
+    /** How many times someone other than the host joined through the link. */
+    private int linkJoins;
+
     /** When true nobody new can join. People already invited or already in can still come back. */
     private boolean locked;
 

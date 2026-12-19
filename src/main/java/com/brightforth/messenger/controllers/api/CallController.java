@@ -4,6 +4,8 @@ import com.brightforth.messenger.dto.request.CallChatRequest;
 import com.brightforth.messenger.dto.request.CallLockRequest;
 import com.brightforth.messenger.dto.request.CallRoleRequest;
 import com.brightforth.messenger.dto.request.CreateCallLinkRequest;
+import com.brightforth.messenger.dto.request.ExtendCallLinkRequest;
+import com.brightforth.messenger.dto.request.RenameCallLinkRequest;
 import com.brightforth.messenger.dto.request.InviteToCallRequest;
 import com.brightforth.messenger.dto.request.StartCallRequest;
 import com.brightforth.messenger.dto.response.CallChatResponse;
@@ -11,6 +13,7 @@ import com.brightforth.messenger.dto.response.CallInviteResult;
 import com.brightforth.messenger.dto.response.CallRecordingResponse;
 import com.brightforth.messenger.dto.response.CallJoinResponse;
 import com.brightforth.messenger.dto.response.CallLinkPreviewResponse;
+import com.brightforth.messenger.dto.response.CallLinkResponse;
 import com.brightforth.messenger.dto.response.CallResponse;
 import com.brightforth.messenger.dto.response.UserSummaryResponse;
 import com.brightforth.messenger.security.CurrentUserResolver;
@@ -70,6 +73,51 @@ public class CallController {
             @RequestHeader("Authorization") String authHeader) {
 
         return ResponseEntity.ok(callService.createLink(me(authHeader), request == null ? new CreateCallLinkRequest() : request));
+    }
+
+    /** The links the signed-in person made, newest first, with how each one stands. */
+    @GetMapping("/links/mine")
+    public ResponseEntity<List<CallLinkResponse>> myLinks(@RequestHeader("Authorization") String authHeader) {
+        return ResponseEntity.ok(callService.myLinks(me(authHeader).getId()));
+    }
+
+    /** Makes a link last longer, or opens one that ran out again. */
+    @PostMapping("/links/{id}/extend")
+    public ResponseEntity<CallLinkResponse> extendLink(
+            @PathVariable String id,
+            @RequestBody(required = false) ExtendCallLinkRequest request,
+            @RequestHeader("Authorization") String authHeader) {
+
+        return ResponseEntity.ok(callService.extendLink(me(authHeader), id, request == null ? null : request.getHours()));
+    }
+
+    /** Names a link, or clears its name. */
+    @PutMapping("/links/{id}")
+    public ResponseEntity<CallLinkResponse> renameLink(
+            @PathVariable String id,
+            @RequestBody RenameCallLinkRequest request,
+            @RequestHeader("Authorization") String authHeader) {
+
+        return ResponseEntity.ok(callService.renameLink(me(authHeader), id, request.getTitle()));
+    }
+
+    /** Stops a link working now. */
+    @PostMapping("/links/{id}/revoke")
+    public ResponseEntity<CallLinkResponse> revokeLink(
+            @PathVariable String id,
+            @RequestHeader("Authorization") String authHeader) {
+
+        return ResponseEntity.ok(callService.revokeLink(me(authHeader), id));
+    }
+
+    /** Removes a link from the signed-in person's list. */
+    @DeleteMapping("/links/{id}")
+    public ResponseEntity<Map<String, Boolean>> deleteLink(
+            @PathVariable String id,
+            @RequestHeader("Authorization") String authHeader) {
+
+        callService.deleteLink(me(authHeader), id);
+        return ResponseEntity.ok(Map.of("removed", true));
     }
 
     /** What a person sees before joining from a link. */

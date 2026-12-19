@@ -30,4 +30,8 @@ public interface CallRepository extends MongoRepository<Call, String> {
     @Query(value = "{'participants.userId': ?0, 'hiddenFor': {$ne: ?0}, 'status': {$nin: ['WAITING']}, 'createdAt': {$lt: ?1}}",
             sort = "{'createdAt': -1}")
     List<Call> findHistory(String userId, LocalDateTime before, Pageable pageable);
+
+    /** The call links a person made and has not deleted, newest first. */
+    @Query(value = "{'kind': 'LINK', 'initiatorId': ?0, 'linkDeleted': {$ne: true}}", sort = "{'createdAt': -1}")
+    List<Call> findLinksOf(String initiatorId, Pageable pageable);
 }

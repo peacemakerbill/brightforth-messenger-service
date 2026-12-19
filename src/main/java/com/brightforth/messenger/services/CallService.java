@@ -8,6 +8,7 @@ import com.brightforth.messenger.dto.response.CallEvent;
 import com.brightforth.messenger.dto.response.CallInviteResult;
 import com.brightforth.messenger.dto.response.CallJoinResponse;
 import com.brightforth.messenger.dto.response.CallLinkPreviewResponse;
+import com.brightforth.messenger.dto.response.CallLinkResponse;
 import com.brightforth.messenger.dto.response.CallResponse;
 import com.brightforth.messenger.dto.response.CallSummary;
 import com.brightforth.messenger.dto.response.UserSummaryResponse;
@@ -240,8 +241,137 @@ public class CallService {
         return toResponse(callRepository.save(call));
     }
 
+    // ------------------------------------------------------------ the links a person made
+
+    /** The links this person made, newest first, each with how it stands now. */
+    public List<CallLinkResponse> myLinks(String userId) {
+        List<CallLinkResponse> out = new ArrayList<>();
+        for (Call c : callRepository.findLinksOf(userId, PageRequest.of(0, 100))) {
+            out.add(toLinkResponse(c));
+        }
+        return out;
+    }
+
+    /**
+     * Makes a link last longer. A link that ran out, or whose call was ended, is opened again. The link never lasts longer
+     * than the longest allowed from now. A link that was revoked stays closed.
+     */
+    public CallLinkResponse extendLink(UserSummaryResponse me, String callId, Integer hours) {
+        int max = Math.max(1, props.getLinkTtlHours());
+        int add = hours == null ? max : hours;
+        if (add < 1 || add > max) {
+            throw HttpStatusException.badRequest("hours must be between 1 and " + max);
+        }
+        Call saved = mutate(callId, call -> {
+            requireLinkOwner(call, me.getId());
+            if ("LINK_REVOKED".equals(call.getEndReason())) {
+                throw HttpStatusException.conflict("A link that was revoked cannot be opened again. Make a new one.");
+            }
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime current = call.getLinkExpiresAt();
+            LocalDateTime base = current != null && current.isAfter(now) ? current : now;
+            LocalDateTime next = base.plusHours(add);
+            LocalDateTime cap = now.plusHours(max);
+            if (next.isAfter(cap)) next = cap;
+            if (call.running() && current != null && !next.isAfter(current)) {
+                throw HttpStatusException.conflict("This link already lasts as long as a link can");
+            }
+            call.setLinkExpiresAt(next);
+            if (!call.running()) {
+                call.setStatus(CallStatus.WAITING);
+                call.setStartedAt(null);
+                call.setEndedAt(null);
+                call.setEndReason(null);
+                call.setEndedBy(null);
+            }
+            return true;
+        });
+        return toLinkResponse(saved);
+    }
+
+    /** Gives a link a new name, or removes its name. */
+    public CallLinkResponse renameLink(UserSummaryResponse me, String callId, String title) {
+        String clean = title == null ? null : title.trim();
+        if (clean != null && clean.length() > 80) clean = clean.substring(0, 80);
+        if (clean != null && clean.isEmpty()) clean = null;
+        String name = clean;
+        Call saved = mutate(callId, call -> {
+            requireLinkOwner(call, me.getId());
+            call.setTitle(name);
+            return true;
+        });
+        return toLinkResponse(saved);
+    }
+
+    /** Stops a link working now. Anyone in its call is disconnected. */
+    public CallLinkResponse revokeLink(UserSummaryResponse me, String callId) {
+        Set<String> missed = new LinkedHashSet<>();
+        boolean[] ended = {false};
+        Call saved = mutate(callId, call -> {
+            missed.clear();
+            ended[0] = false;
+            requireLinkOwner(call, me.getId());
+            if (!call.running()) return false;
+            missed.addAll(finish(call, CallStatus.ENDED, "LINK_REVOKED", me.getId()));
+            ended[0] = true;
+            return true;
+        });
+        if (ended[0]) postEnd(saved, missed, me.getId(), true);
+        return toLinkResponse(saved);
+    }
+
+    /** Removes a link from the owner's list. A link that still works is revoked first. */
+    public void deleteLink(UserSummaryResponse me, String callId) {
+        Call before = require(callId);
+        requireLinkOwner(before, me.getId());
+        if (before.running()) revokeLink(me, callId);
+        mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(callId)),
+                new Update().set("linkDeleted", true).addToSet("hiddenFor", me.getId()), Call.class);
+    }
+
+    private static void requireLinkOwner(Call call, String userId) {
+        if (call.getKind() != CallKind.LINK || call.isLinkDeleted() || !userId.equals(call.getInitiatorId())) {
+            throw HttpStatusException.notFound("CALL_LINK_NOT_FOUND", "This call link does not exist");
+        }
+    }
+
+    private CallLinkResponse toLinkResponse(Call call) {
+        CallLinkResponse r = new CallLinkResponse();
+        r.setId(call.getId());
+        r.setTitle(call.getTitle());
+        r.setType(call.getType());
+        r.setCreatedAt(call.getCreatedAt());
+        r.setExpiresAt(call.getLinkExpiresAt());
+        r.setLocked(call.isLocked());
+        r.setJoinedNow((int) call.joinedCount());
+        r.setTotalJoins(call.getLinkJoins());
+        r.setMaxHours(Math.max(1, props.getLinkTtlHours()));
+        String state;
+        if (call.running()) {
+            state = linkExpired(call) ? "EXPIRED" : "ACTIVE";
+        } else if ("LINK_REVOKED".equals(call.getEndReason())) {
+            state = "REVOKED";
+        } else if ("LINK_EXPIRED".equals(call.getEndReason())) {
+            state = "EXPIRED";
+        } else {
+            state = "ENDED";
+        }
+        r.setState(state);
+        r.setUrl("ACTIVE".equals(state) ? props.linkFor(call.getLinkCode()) : null);
+        List<String> people = new ArrayList<>();
+        for (Call.Participant part : call.getParticipants()) {
+            if (part.getJoinedAt() != null && part.getDisplayName() != null
+                    && !part.getUserId().equals(call.getInitiatorId())) {
+                people.add(part.getDisplayName());
+            }
+        }
+        r.setPeople(people);
+        return r;
+    }
+
     public CallLinkPreviewResponse preview(String code) {
         Call call = callRepository.findByLinkCode(code)
+                .filter(c -> !c.isLinkDeleted())
                 .orElseThrow(() -> HttpStatusException.notFound("CALL_LINK_NOT_FOUND", "This call link does not exist"));
         CallLinkPreviewResponse r = new CallLinkPreviewResponse();
         r.setCallId(call.getId());
@@ -259,11 +389,17 @@ public class CallService {
 
     public CallJoinResponse joinByLink(UserSummaryResponse me, String authToken, String code) {
         Call call = callRepository.findByLinkCode(code)
+                .filter(c -> !c.isLinkDeleted())
                 .orElseThrow(() -> HttpStatusException.notFound("CALL_LINK_NOT_FOUND", "This call link does not exist"));
         if (!call.running() || linkExpired(call)) {
             throw HttpStatusException.gone("CALL_LINK_EXPIRED", "This call link has expired or the call has ended");
         }
-        return doJoin(me, authToken, call.getId(), true);
+        CallJoinResponse joined = doJoin(me, authToken, call.getId(), true);
+        if (!me.getId().equals(call.getInitiatorId())) {
+            mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(call.getId())),
+                    new Update().inc("linkJoins", 1), Call.class);
+        }
+        return joined;
     }
 
     private static boolean linkExpired(Call call) {
