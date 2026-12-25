@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Brightforth Messenger",
-    "description": "brightforth-messenger-service. Set email and password in the collection variables, run Login, then call anything. Admin requests need an admin login. Keep internalApiKey in your local copy only.",
+    "description": "brightforth-messenger-service on port 9103. Chats, groups, messages with edit, delete, forward and any-emoji reactions, files, statuses, calls, notifications and moderation of brightforth-messenger-service. Set email and password in the collection variables, run Login first, then call anything. Admin requests need an account with the role shown in each request's description. The internal API key belongs in your local copy only. Requests added from the code say who may call them and, where the answer is a typed object, carry an example of its shape.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -101,6 +101,30 @@
     },
     {
       "key": "callCode",
+      "value": ""
+    },
+    {
+      "key": "newAdminId",
+      "value": ""
+    },
+    {
+      "key": "linkId",
+      "value": ""
+    },
+    {
+      "key": "recordingId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "reportId",
+      "value": ""
+    },
+    {
+      "key": "targetId",
       "value": ""
     }
   ],
@@ -254,6 +278,116 @@
             "header": [],
             "url": "{{baseUrl}}/api/v1/chats/{{chatId}}"
           }
+        },
+        {
+          "name": "Disappearing",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/chats/{{chatId}}/disappearing",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seconds\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Mute",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/chats/{{chatId}}/mute",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"muted\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Pins",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/chats/{{chatId}}/pins",
+            "description": ""
+          }
+        },
+        {
+          "name": "Unpin",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/chats/{{chatId}}/pins/{{messageId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Pin",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/chats/{{chatId}}/pins/{{messageId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Preferences",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/chats/{{chatId}}/preferences",
+            "description": ""
+          }
+        },
+        {
+          "name": "Search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/chats/{{chatId}}/search?q=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chats",
+                "{{chatId}}",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
+          }
         }
       ]
     },
@@ -321,7 +455,7 @@
             "url": "{{baseUrl}}/api/v1/messages",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"chatId\": \"{{chatId}}\",\n  \"attachmentId\": \"{{attachmentId}}\"\n}"
+              "raw": "{\n  \"chatId\": \"{{chatId}}\"\n}"
             }
           }
         },
@@ -406,6 +540,79 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/messages/location/live/mine"
+          }
+        },
+        {
+          "name": "Mark as read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/messages/read/{{messageId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/messages/settings",
+            "description": "Message settings the client needs, such as how long a sent message can be edited and how long a live location can last."
+          }
+        },
+        {
+          "name": "Forward",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/messages/{{messageId}}/forward",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chatIds\": [\n    \"{{chatId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sends a copy of a message to one or more of your chats."
+          }
+        },
+        {
+          "name": "Stop location",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/messages/{{messageId}}/location",
+            "description": "Stops sharing a live location now."
+          }
+        },
+        {
+          "name": "Update location",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/messages/{{messageId}}/location",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 1,\n  \"longitude\": 1,\n  \"accuracyMeters\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Moves a live location to where you are now."
           }
         }
       ]
@@ -552,6 +759,247 @@
               "mode": "raw",
               "raw": "{}"
             }
+          }
+        },
+        {
+          "name": "Add admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/admins?userId={{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "admins"
+              ],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Remove admins bulk",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/groups/{{groupId}}/admins/bulk",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Add admins bulk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/groups/{{groupId}}/admins/bulk",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "----------------------------------------------------------------- admins"
+          }
+        },
+        {
+          "name": "Remove admin",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/groups/{{groupId}}/admins/{{userId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Update group description",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/description?description=Hello from Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "description"
+              ],
+              "query": [
+                {
+                  "key": "description",
+                  "value": "Hello from Postman",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Add member",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/members?userId={{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "members"
+              ],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Remove members bulk",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/groups/{{groupId}}/members/bulk",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Add members bulk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/groups/{{groupId}}/members/bulk",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "---------------------------------------------------------------- members"
+          }
+        },
+        {
+          "name": "Remove member",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/groups/{{groupId}}/members/{{userId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Upload group photo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/groups/{{groupId}}/photo",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Transfer admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/transfer-admin?newAdminId={{newAdminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "transfer-admin"
+              ],
+              "query": [
+                {
+                  "key": "newAdminId",
+                  "value": "{{newAdminId}}",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
           }
         }
       ]
@@ -970,6 +1418,227 @@
             "header": [],
             "url": "{{baseUrl}}/api/v1/calls"
           }
+        },
+        {
+          "name": "Active",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/calls/active?chatId={{chatId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "calls",
+                "active"
+              ],
+              "query": [
+                {
+                  "key": "chatId",
+                  "value": "{{chatId}}",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "The call running in a chat right now, for the join banner."
+          }
+        },
+        {
+          "name": "My links",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/links/mine",
+            "description": "The links the signed-in person made, newest first, with how each one stands."
+          }
+        },
+        {
+          "name": "Delete link",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/links/{{linkId}}",
+            "description": "Removes a link from the signed-in person's list."
+          }
+        },
+        {
+          "name": "Rename link",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/calls/links/{{linkId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Example\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Names a link, or clears its name."
+          }
+        },
+        {
+          "name": "Extend link",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/links/{{linkId}}/extend",
+            "description": "Makes a link last longer, or opens one that ran out again."
+          }
+        },
+        {
+          "name": "Revoke link",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/links/{{linkId}}/revoke",
+            "description": "Stops a link working now."
+          }
+        },
+        {
+          "name": "Recording file",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/calls/recordings/{{recordingId}}/file?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "calls",
+                "recordings",
+                "{{recordingId}}",
+                "file"
+              ],
+              "query": [
+                {
+                  "key": "exp",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "sig",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "The video itself, from the signed playUrl of a recording (exp and sig). No sign-in needed."
+          }
+        },
+        {
+          "name": "Hide",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/{{callId}}",
+            "description": "Removes one finished call from the signed-in person's history."
+          }
+        },
+        {
+          "name": "Mute",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/{{callId}}/participants/{{userId}}/mute",
+            "description": ""
+          }
+        },
+        {
+          "name": "Remove",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/{{callId}}/participants/{{userId}}/remove",
+            "description": ""
+          }
+        },
+        {
+          "name": "Role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/calls/{{callId}}/participants/{{userId}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"HOST\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "COHOST, MEMBER, or HOST (hands the host role over)."
+          }
+        },
+        {
+          "name": "Start recording",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/{{callId}}/recording/start",
+            "description": "A host or co-host starts recording the call."
+          }
+        },
+        {
+          "name": "Stop recording",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/{{callId}}/recording/stop",
+            "description": "A host or co-host stops the recording."
+          }
+        },
+        {
+          "name": "Recordings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/{{callId}}/recordings",
+            "description": "The recordings of a call, newest first."
+          }
+        },
+        {
+          "name": "Delete recording",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/{{callId}}/recordings/{{recordingId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Receive",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/calls/livekit-webhook",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "No sign-in needed."
+          }
         }
       ]
     },
@@ -1015,6 +1684,762 @@
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/api/v1/notifications"
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notifications/{{notificationId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Mark read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notifications/{{notificationId}}/read",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Attachments",
+      "item": [
+        {
+          "name": "Content",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attachments/{{attachmentId}}/content?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attachments",
+                "{{attachmentId}}",
+                "content"
+              ],
+              "query": [
+                {
+                  "key": "exp",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "sig",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Download or stream. No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Call server",
+      "item": [
+        {
+          "name": "Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/call-server",
+            "description": ""
+          }
+        },
+        {
+          "name": "Repair",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/call-server/repair",
+            "description": ""
+          }
+        },
+        {
+          "name": "Start",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/call-server/start",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Call settings",
+      "item": [
+        {
+          "name": "Get",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/call-settings",
+            "description": ""
+          }
+        },
+        {
+          "name": "Set recording",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/call-settings/recording",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Administrators only: turns call recording on or off for everyone."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Privacy",
+      "item": [
+        {
+          "name": "Export",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/privacy/export",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Internal",
+      "item": [
+        {
+          "name": "Now",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/privacy/sweep",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "Direct",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/chats/direct",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userIdA\": \"string\",\n  \"emailA\": \"string\",\n  \"userIdB\": \"string\",\n  \"emailB\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "Now",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/migrate/conversations",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "Sweep now",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/internal/disappearing/sweep?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "disappearing",
+                "sweep"
+              ],
+              "query": [
+                {
+                  "key": "aheadSeconds",
+                  "value": "0",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Service to service call. Send the internal API key."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Media",
+      "item": [
+        {
+          "name": "File",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/media",
+            "description": "Public read for files returned by the upload endpoints (group photos and the like)."
+          }
+        },
+        {
+          "name": "Upload media",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/media/upload?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "media",
+                "upload"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "images",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Stores a file and returns its public URL."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Starred",
+      "item": [
+        {
+          "name": "Starred",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/starred",
+            "description": ""
+          }
+        },
+        {
+          "name": "Unstar",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/starred/{{messageId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Star",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/starred/{{messageId}}",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Blocks",
+      "item": [
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/blocks",
+            "description": ""
+          }
+        },
+        {
+          "name": "In chat",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/blocks/chat/{{chatId}}",
+            "description": "For the chat screen: who the other person is, and whether I have blocked them."
+          }
+        },
+        {
+          "name": "Unblock",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/blocks/{{userId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Block",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/blocks/{{userId}}",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Moderation",
+      "item": [
+        {
+          "name": "Queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/moderation/reports?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moderation",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "OPEN",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Needs the role: MODERATOR or ADMIN."
+          }
+        },
+        {
+          "name": "Decide",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/moderation/reports/{{reportId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: MODERATOR or ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Report",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"string\",\n  \"targetId\": \"{{targetId}}\",\n  \"reason\": \"Hello from Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Status",
+      "item": [
+        {
+          "name": "Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/status/settings",
+            "description": "What the composer needs: the longest a status can stay and the length limits."
+          }
+        },
+        {
+          "name": "Change settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/status/settings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maxVideoSeconds\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Administrators only: sets the longest video that can be posted."
+          }
+        },
+        {
+          "name": "User statuses",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/status/user/{{userId}}",
+            "description": "One person's statuses that are still showing."
+          }
+        },
+        {
+          "name": "User past",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/status/user/{{userId}}/past?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "status",
+                "user",
+                "{{userId}}",
+                "past"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "One person's past statuses."
+          }
+        },
+        {
+          "name": "Get",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/status/{{statusId}}",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Storage settings",
+      "item": [
+        {
+          "name": "Get",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/storage-settings",
+            "description": ""
+          }
+        },
+        {
+          "name": "Reset attachments",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/storage-settings/attachments",
+            "description": ""
+          }
+        },
+        {
+          "name": "Save attachments",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/storage-settings/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"string\",\n  \"root\": \"string\",\n  \"networkMountPath\": \"string\",\n  \"networkDirectory\": \"string\",\n  \"networkRequireMount\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Check attachments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/storage-settings/attachments/check",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"string\",\n  \"root\": \"string\",\n  \"networkMountPath\": \"string\",\n  \"networkDirectory\": \"string\",\n  \"networkRequireMount\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tries the settings without saving them."
+          }
+        },
+        {
+          "name": "Browse",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/storage-settings/browse?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "storage-settings",
+                "browse"
+              ],
+              "query": [
+                {
+                  "key": "path",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The folders inside path."
+          }
+        },
+        {
+          "name": "Create folder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/storage-settings/folders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parent\": \"string\",\n  \"name\": \"Jane Wanjiru\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Makes a folder from the picker and returns it, ready to open."
+          }
+        },
+        {
+          "name": "Reset recordings",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/storage-settings/recordings",
+            "description": ""
+          }
+        },
+        {
+          "name": "Save recordings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/storage-settings/recordings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subfolder\": \"string\",\n  \"minFreeMb\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Check recordings",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/storage-settings/recordings/check",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subfolder\": \"string\",\n  \"minFreeMb\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "---------------------------------------------------------------- call recordings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get all users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "50",
+                  "disabled": true
+                },
+                {
+                  "key": "includeSelf",
+                  "value": "false",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": ""
           }
         }
       ]

@@ -17,6 +17,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9103`.
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
 - [API](#api)
+- [The console and Postman](#the-console-and-postman)
 - [Project layout](#project-layout)
 - [Testing](#testing)
 - [Deployment](#deployment)
@@ -28,7 +29,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9103`.
 
 - Direct chats and groups with invite links and QR codes
 - Live delivery over a STOMP WebSocket at `/ws-messenger`, with Redis fan-out when you run several instances
-- Replies, reactions, pins, stars, search and disappearing messages
+- Replies, editing, forwarding, reactions with any emoji, pins, stars, search and disappearing messages
 - File uploads and voice notes with expiring signed links
 - Statuses, live location, notifications
 - Voice and video calls, call links and optional recording
@@ -58,6 +59,14 @@ The token is checked once, when the socket connects. Every person then has their
 | `/user/queue/errors` | A message that could not be handled |
 
 The application destinations are `/app/chat.sendMessage`, `/app/chat.typing`, `/app/chat.read` and `/app/call.ringing`. When several copies of the service run, Redis passes each event between them so the right connection hears it.
+
+### Replying, editing, forwarding and reacting
+
+- **Reply.** `POST /api/v1/messages/{id}/reply` sends a message that quotes another one. It takes JSON or a file upload, like a normal send.
+- **Edit.** `PUT /api/v1/messages/{id}` changes the text of your own message for `MESSAGE_EDIT_WINDOW_HOURS` after it was sent (48 hours unless you change it; `0` turns editing off). An edited message carries `editedAt`, and the app shows an Edited note.
+- **Forward.** `POST /api/v1/messages/{id}/forward` with `{ "chatIds": [...] }` sends a copy to up to 10 chats you belong to. Call lines cannot be forwarded. Copies carry `forwarded: true` and the app shows a Forwarded note.
+- **React.** `PUT /api/v1/messages/{id}/reaction` with `{ "emoji": "..." }` adds a reaction. It can be any emoji, not a fixed set. Each person has one reaction on a message, and choosing another replaces it. `DELETE` on the same address removes it. A message can hold up to 50 different reactions. Changes arrive on `/user/queue/reactions`, so every open chat updates at once. In the app, reactions play the animated version of the emoji when there is one and show the plain emoji otherwise.
+- **Delete.** `DELETE /api/v1/messages/{id}/me` hides a message from you only. `DELETE /api/v1/messages/{id}` removes it for everyone and is allowed to the sender.
 
 ### Voice and video calls
 
@@ -182,7 +191,17 @@ Settings are read from environment variables, or from `.env` in the project root
 | `CALLS_LINK_BASE_URL` | production | `http://localhost:2000/#/call` | Frontend address used in call links |
 | `CALLS_RECORDING_ENABLED` | no | `false` | Allows call recording |
 | `CALLS_RECORDINGS_DIR` | no | `~/.brightforth/recordings` | Where recordings are written |
-| `MESSAGE_EDIT_WINDOW_HOURS` | no | `48` | How long a message can be edited |
+| `MESSAGE_EDIT_WINDOW_HOURS` | no | `48` | How long a message can be edited. `0` turns editing off |
+| `STORAGE_MAX_REQUEST_SIZE` | no | `60MB` | Largest whole upload request, a little above the file limit |
+| `STORAGE_UNCLAIMED_TTL` | no | `24h` | How long an uploaded file waits for a message before it is cleaned up |
+| `STORAGE_NETWORK_PROTOCOL` | no | `SMB` | The kind of network share, named in the error shown when the share is not mounted |
+| `STATUS_DEFAULT_HOURS` | no | `24` | How long a status stays up when the sender does not choose |
+| `STATUS_TEXT_MAX_LENGTH` | no | `700` | Longest text of a status |
+| `STATUS_COMMENT_MAX_LENGTH` | no | `300` | Longest comment on a status |
+| `STATUS_PAST_VISIBLE_TO_FOLLOWERS` | no | `false` | Whether followers can see someone's past statuses after they expire |
+| `LOCATION_LIVE_MIN_MINUTES` | no | `1` | Shortest live location share |
+| `LOCATION_LIVE_MAX_MINUTES` | no | `1440` | Longest live location share |
+| `LOCATION_LIVE_UPDATE_MIN_SECONDS` | no | `2` | Fastest rate at which a live location may update |
 | `STATUS_MAX_HOURS` | no | `24` | Longest a status can stay up |
 | `STATUS_MAX_VIDEO_SECONDS` | no | `60` | Longest video that can be posted as a status, until an administrator changes it in Messenger settings |
 | `NOTIFICATION_EMAILS_ENABLED` | no | `true` | Email notifications through the auth service |
@@ -204,7 +223,31 @@ The endpoints you will use most:
 | `GET` | `/api/v1/status/feed` | Statuses from people I follow |
 | `WS` | `/ws-messenger` | Live messages and events (STOMP) |
 
-Every route is listed in [docs/api.md](docs/api.md). A Postman collection is in [`postman/`](postman/).
+All 144 routes are in [docs/api.md](docs/api.md), with who may call each one and the fields of its request body. Each can also be tried from the **All endpoints** tab of the [console](#the-console-and-postman), and a Postman collection with a request for every route is in [`postman/`](postman/).
+
+## The console and Postman
+
+There are two ways to try this service without the app.
+
+### The console
+
+The console is a small web page that talks to the service the way the app does. `./dev.sh start` serves it on its own at **http://localhost:9203**, and the service serves the same files at **http://localhost:9103/console** unless `CONSOLE_ENABLED=false`. It is for development only. Do not publish it.
+
+**Signing in and signing up.** The first page offers an email or username with a password, a passkey, and a social account. Google, GitHub, Facebook and Apple are always listed, once under sign in and once under create an account, so the same four buttons are there on every console. A provider can be clicked when its client ID and secret are in the auth service `.env` and the administrator has switched it on. Until then its button is greyed out and says why. Signing in with a provider for the first time creates the account, so it is also the way to sign up. If the auth service on port 9101 is not running, the page says so.
+
+**Tabs.** Chats, Groups, Statuses and Calls. Administrators also see Storage. The chat view shows who sent each message, whether it was edited or forwarded, and its reactions. Each message can be replied to, edited, forwarded, reacted to with any emoji, copied, pinned, starred and deleted for yourself or for everyone, and the message box has an emoji picker.
+
+**All endpoints.** The last tab, under the Developer heading, lists every route of this service (144 in all), grouped by area and searchable. Each route shows who may call it, then a form with its path values, query parameters, a sample JSON body or a file picker, and a Send button. The answer appears under the form and in the traffic panel on the right. Deleting and money-moving routes ask first. Routes that need the internal API key have a field for it. Nothing is saved in the page; the list is generated from the controllers when the console is built.
+
+### Postman
+
+[`postman/Brightforth-Messenger.postman_collection.json`](postman/Brightforth-Messenger.postman_collection.json) holds a request for every route of the service, in folders that follow the paths. Import it, then:
+
+1. Open the collection variables. Set `email` and `password` to an account that exists. `baseUrl` is `http://localhost:9103` and `authUrl` is `http://localhost:9101`.
+2. Run **Login (run this first)**. Its test script stores `token` and `userId` for the other requests.
+3. Call anything. A request's description says who may call it. Admin requests need an account with that role.
+
+Path values such as `{{postId}}` are collection variables too: fill them in from earlier answers. Keep `internalApiKey` in your own copy of the collection and never commit it.
 
 ## Project layout
 
