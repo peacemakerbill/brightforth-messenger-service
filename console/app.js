@@ -139,72 +139,402 @@ async function openHubChat(c, box) {
     h('div', {class: 'row'}, btn('Voice call', start('AUDIO'), 'alt'), btn('Video call', start('VIDEO'), 'alt'))), call, f);
   await load();
 }
-const hubPages = [
-  {title: 'Chats', sub: 'Private and group chats, live over STOMP.', render: async () => {
+/* The messenger as the app has it: a list of chats beside the open conversation, groups with their members and invite link, statuses and calls. */
+const msgPath = u => !u ? '' : /^(https?:|blob:|data:)/.test(u) ? u : url('messenger', u);
+const BLOBS = new Map();
+/** Attachments need the sign-in, so they are fetched with it and shown from memory. */
+async function blobSrc(u) {
+  const full = msgPath(u);
+  if (!BLOBS.has(full)) {
+    BLOBS.set(full, (async () => {
+      await freshToken();
+      const r = await fetch(full, {headers: {Authorization: 'Bearer ' + store.token}});
+      if (!r.ok) throw new Error('Could not load the file');
+      return URL.createObjectURL(await r.blob());
+    })());
+  }
+  return BLOBS.get(full);
+}
+const chatTitle = c => c.chatType === 'GROUP' ? (c.groupName || 'Group') : nameOf(c.otherUser);
+const chatFace = (c, size = 44) => c.chatType === 'GROUP'
+  ? avatarEl({name: c.groupName || 'Group', avatarUrl: c.groupPhotoUrl && !c.groupPhotoUrl.startsWith('/api/v1/groups') ? c.groupPhotoUrl : null}, size)
+  : avatarEl({name: nameOf(c.otherUser), profilePictureUrl: c.otherUser?.profilePictureUrl}, size);
+const clock = t => t ? new Date(t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+const dayLabel = t => {
+  const d = new Date(t), now = new Date();
+  const same = (a, b) => a.toDateString() === b.toDateString();
+  if (same(d, now)) return 'Today';
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  return same(d, y) ? 'Yesterday' : d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
+};
+const listTime = t => {
+  if (!t) return '';
+  const d = new Date(t);
+  return d.toDateString() === new Date().toDateString() ? clock(t) : d.toLocaleDateString([], {day: 'numeric', month: 'short'});
+};
+const previewOf = m => !m ? '' : m.isDeletedForEveryone || m.deletedForEveryone ? 'This message was deleted'
+  : m.content ? m.content : m.messageType === 'CALL' ? 'Call' : m.mimeType?.startsWith('image/') ? 'Photo' : m.mimeType?.startsWith('video/') ? 'Video' : m.mimeType?.startsWith('audio/') ? 'Voice message' : m.mediaUrl ? (m.fileName || 'Attachment') : '';
+
+/** Finds a person to talk to and returns them, or null. */
+function choosePerson(title, {exclude = []} = {}) {
+  return new Promise(resolve => {
+    const ctl = openSheet(title, {wide: false, onClose: () => resolve(done)});
+    let done = null;
+    const out = h('div', {class: 'rows'});
+    const find = async v => {
+      const q = v.trim();
+      if (q.length < 2) { out.replaceChildren(h('div', {class: 'muted'}, 'Type at least two letters.')); return; }
+      let rows = [];
+      try { rows = await hub('GET', '/users/search?query=' + encodeURIComponent(q)); } catch (e) { toast(e.message); }
+      rows = rows.filter(p => p.id !== store.user.id && !exclude.includes(p.id));
+      out.replaceChildren(...(rows.length ? rows.map(p => item({avatar: {name: nameOf(p), profilePictureUrl: p.profilePictureUrl}, title: nameOf(p), sub: p.username ? '@' + p.username : '',
+        onclick: () => { done = p; ctl.close(); }})) : [empty('Nobody found.')]));
+    };
+    ctl.body.append(searchBox('Name or username', find), out);
+    ctl.body.querySelector('input').focus();
+  });
+}
+
+async function openNewGroup() {
+  const v = await dialog('New group', {ok: 'Create', fields: [{name: 'name', label: 'Group name'}, {name: 'description', label: 'Description (optional)'}]});
+  if (!v || !v.name.trim()) return null;
+  const q = new URLSearchParams({name: v.name.trim()});
+  if (v.description.trim()) q.set('description', v.description.trim());
+  return hub('POST', '/groups?' + q, {});
+}
+
+/** A group: its members, name, description, invite link and leaving it. */
+async function openGroupInfo(c, onChange) {
+  const ctl = openSheet('Group info', {wide: false, onClose: onChange});
+  const draw = async () => {
+    const g = await hub('GET', `/groups/${c.groupId}`);
+    const me = store.user.id, admin = g.adminId === me, mod = admin || (g.moderators || []).includes(me);
+    let invite = null;
+    if (mod) { try { invite = await hub('GET', `/groups/${c.groupId}/invite`); } catch {} }
+    const act = (text, fn, cls = 'alt') => btn(text, async () => { await fn(); await draw(); }, cls + ' tiny');
+    put(ctl.body,
+      h('div', {class: 'ginfo'}, avatarEl({name: g.name, avatarUrl: g.groupPhotoUrl && !g.groupPhotoUrl.startsWith('/api/v1/groups') ? g.groupPhotoUrl : null}, 84),
+        h('h3', {}, g.name), h('div', {class: 'muted'}, `${(g.members || []).length} members`), g.description ? h('p', {class: 'text'}, g.description) : null),
+      mod ? h('div', {class: 'row center'},
+        act('Rename', async () => { const t = await askOne('Rename group', 'Name', {value: g.name, ok: 'Save'}); if (t) await hub('PUT', `/groups/${c.groupId}/name?name=${encodeURIComponent(t)}`, {}); }),
+        act('Description', async () => { const t = await askOne('Group description', 'Description', {value: g.description || '', ok: 'Save'}); if (t != null) await hub('PUT', `/groups/${c.groupId}/description?description=${encodeURIComponent(t)}`, {}); }),
+        act('Photo', async () => { const f = await pickFile('image/*'); if (f) await upload(`/groups/${c.groupId}/photo`, {file: f}); })) : null,
+      h('h3', {class: 'sub'}, 'Members'),
+      mod ? h('div', {class: 'row'}, act('Add people', async () => {
+        const p = await choosePerson('Add to group', {exclude: (g.members || []).map(m => m.id)});
+        if (p) await hub('POST', `/groups/${c.groupId}/members?userId=${encodeURIComponent(p.id)}`, {});
+      }, '')) : null,
+      h('div', {class: 'rows'}, (g.members || []).map(m => item({avatar: {name: m.displayName || m.username, profilePictureUrl: m.profilePictureUrl}, title: (m.displayName || m.username || 'Member') + (m.id === me ? ' (you)' : ''),
+        badges: [m.id === g.adminId ? badge('Admin', 'role') : (g.moderators || []).includes(m.id) ? badge('Moderator', 'role') : null],
+        sub: m.username ? '@' + m.username : '',
+        trailing: mod && m.id !== me ? menu('Manage', [
+          admin ? {text: 'Make admin', fn: async () => { if (await sure('Make admin', `Hand the group to ${m.displayName || m.username}? You stay a member.`, 'Transfer')) { await hub('POST', `/groups/${c.groupId}/transfer-admin?newAdminId=${encodeURIComponent(m.id)}`, {}); await draw(); } }} : null,
+          admin ? ((g.moderators || []).includes(m.id) ? {text: 'Remove as moderator', fn: async () => { await hub('DELETE', `/groups/${c.groupId}/admins/${m.id}`); await draw(); }}
+            : {text: 'Make moderator', fn: async () => { await hub('POST', `/groups/${c.groupId}/admins?userId=${encodeURIComponent(m.id)}`, {}); await draw(); }}) : null,
+          {text: 'Remove from group', danger: true, fn: async () => { await hub('DELETE', `/groups/${c.groupId}/members/${m.id}`); await draw(); }}].filter(Boolean)) : null,
+        onclick: () => attempt(() => openProfile(m.id))}))),
+      mod ? h('div', {class: 'card'}, h('h3', {}, 'Invite link'),
+        invite && invite.code ? [h('p', {class: 'muted text'}, invite.link || invite.code),
+          h('div', {class: 'row'}, act('Copy', async () => { await navigator.clipboard.writeText(invite.link || invite.code); toast('Copied'); }, ''), act('Revoke', async () => { await hub('DELETE', `/groups/${c.groupId}/invite`); }, 'red'))]
+          : h('div', {class: 'row'}, act('Create invite link', async () => { await hub('POST', `/groups/${c.groupId}/invite`, {}); }, ''))) : null,
+      h('div', {class: 'row'}, btn('Leave group', async () => {
+        if (!await sure('Leave group', admin ? 'You are the admin. Hand the group to someone first, or it will pick a new admin for you.' : 'You will stop getting messages from this group.', 'Leave')) return;
+        await hub('POST', `/groups/${c.groupId}/leave`, {}); ctl.close(); toast('You left the group');
+      }, 'red')));
+  };
+  try { await draw(); } catch (e) { ctl.close(); throw e; }
+}
+
+/** One message: the bubble, what it replies to, its picture or file, reactions, and a menu. */
+function messageBubble(m, c, ctx, grouped) {
+  const me = store.user.id, mine = m.senderId === me;
+  const gone = m.deletedForEveryone || m.isDeletedForEveryone;
+  const body = h('div', {class: 'mbody'});
+  if (gone) body.append(h('span', {class: 'muted'}, 'This message was deleted'));
+  else {
+    if (m.replyPreview) body.append(h('div', {class: 'mreply'}, h('b', {}, m.replyPreview.senderName || ''), h('div', {}, typeof m.replyPreview === 'string' ? m.replyPreview : (m.replyPreview.content || previewOf(m.replyPreview)))));
+    if (m.mediaUrl) {
+      const mt = m.mimeType || '';
+      const slot = h('div', {class: 'mmedia'}, h('span', {class: 'muted'}, m.fileName || 'Attachment'));
+      blobSrc(m.mediaUrl).then(src => {
+        if (mt.startsWith('image/')) slot.replaceChildren(h('img', {src, alt: m.fileName || '', onclick: () => window.open(src, '_blank', 'noopener')}));
+        else if (mt.startsWith('video/')) slot.replaceChildren(h('video', {src, controls: true, preload: 'metadata'}));
+        else if (mt.startsWith('audio/')) slot.replaceChildren(h('audio', {src, controls: true}));
+        else slot.replaceChildren(h('a', {class: 'mfile', href: src, download: m.fileName || 'file'}, m.fileName || 'Attachment', m.fileSize ? h('span', {class: 'muted'}, ' ' + Math.max(1, Math.round(m.fileSize / 1024)) + ' KB') : null));
+      }).catch(() => slot.replaceChildren(h('span', {class: 'muted'}, 'Could not load ' + (m.fileName || 'the file'))));
+      body.append(slot);
+    }
+    if (m.location) body.append(h('a', {href: `https://www.openstreetmap.org/?mlat=${m.location.latitude}&mlon=${m.location.longitude}`, target: '_blank', rel: 'noopener'}, 'Shared location'));
+    if (m.messageType === 'CALL' && !m.content) body.append(h('span', {}, m.call?.type === 'VIDEO' ? 'Video call' : 'Voice call'));
+    if (m.content) {
+      const big = !m.mediaUrl && emojiOnly(m.content);
+      body.append(h('div', {class: 'text' + (big ? ' big' : '')}, m.content));
+    }
+  }
+  const rx = Object.entries(m.reactions || {}).filter(([, ids]) => ids && ids.length);
+  const editable = mine && !gone && m.messageType !== 'MEDIA' && !m.mediaUrl && (!m.editableUntil || new Date(m.editableUntil) > new Date());
+  const reaction = async e => { await hub('PUT', `/messages/${m.id}/reaction`, {emoji: e}); await ctx.reload(); };
+  const items = gone ? [{text: 'Delete for me', fn: async () => { await hub('DELETE', `/messages/${m.id}/me`); await ctx.reload(); }}] : [
+    {text: 'React', fn: async () => { const e = await pickEmoji('React with any emoji'); if (e) await reaction(e); }},
+    {text: 'Reply', fn: async () => ctx.reply(m)},
+    editable ? {text: 'Edit', fn: async () => { const t = await askOne('Edit message', 'Message', {ok: 'Save', value: m.content || ''}); if (t && t !== m.content) { await hub('PUT', `/messages/${m.id}`, {content: t}); await ctx.reload(); } }} : null,
+    {text: 'Forward', fn: () => forwardDialog(m)},
+    m.content ? {text: 'Copy', fn: async () => { await navigator.clipboard.writeText(m.content); toast('Copied'); }} : null,
+    '-',
+    {text: 'Pin', fn: async () => { await hub('PUT', `/chats/${c.id}/pins/${m.id}`, {}); toast('Pinned'); }},
+    {text: 'Star', fn: async () => { await hub('PUT', `/starred/${m.id}`, {}); toast('Starred'); }},
+    '-',
+    {text: 'Delete for me', fn: async () => { await hub('DELETE', `/messages/${m.id}/me`); await ctx.reload(); }},
+    mine ? {text: 'Delete for everyone', danger: true, fn: async () => { await hub('DELETE', `/messages/${m.id}`); await ctx.reload(); }} : null].filter(Boolean);
+  const readBy = (m.readBy || []).filter(x => x !== m.senderId).length;
+  return h('div', {class: 'mrow' + (mine ? ' me' : '') + (grouped ? ' same' : '')},
+    mine || c.chatType !== 'GROUP' ? null : h('div', {class: 'mface'}, grouped ? null : avatarEl({name: m.senderName, senderProfilePic: m.senderProfilePic}, 30)),
+    h('div', {class: 'mcol'},
+      !mine && c.chatType === 'GROUP' && !grouped ? h('div', {class: 'mname'}, m.senderName || m.senderUsername || 'Someone') : null,
+      h('div', {class: 'mbubble' + (mine ? ' me' : '')}, m.forwarded ? h('div', {class: 'muted'}, 'Forwarded') : null, body,
+        h('div', {class: 'mmeta'}, (m.editedAt ? 'Edited  ' : '') + clock(m.createdAt) + (mine && !gone ? (readBy || m.status === 'READ' ? '  Read' : m.status === 'DELIVERED' ? '  Delivered' : '  Sent') : '')),
+        h('div', {class: 'mmenu'}, menu('...', items, 'alt tiny'))),
+      rx.length ? h('div', {class: 'chips'}, rx.map(([e, ids]) => h('button', {class: 'chip' + (ids.includes(me) ? ' mine' : ''), type: 'button',
+        onclick: () => attempt(async () => { if (ids.includes(me)) { await hub('DELETE', `/messages/${m.id}/reaction`); await ctx.reload(); } else await reaction(e); })}, e + ' ' + ids.length))) : null));
+}
+
+/** The open conversation: header with calls and a menu, the messages, and the box to write in. */
+function conversationView(c, {onList, onClose, call}) {
+  const root = h('div', {class: 'mconv'});
+  const msgs = h('div', {class: 'mmsgs'});
+  const state = {replyTo: null, file: null, rows: []};
+  const sub = h('div', {class: 'muted'}, c.chatType === 'GROUP' ? `${c.memberCount || ''} members` : (c.isOnline || c.online ? 'Online' : c.lastSeen ? 'Last seen ' + new Date(c.lastSeen).toLocaleString() : ''));
+  const ctx = {reload: () => load(), reply: m => { state.replyTo = m; drawReply(); input.focus(); }};
+  async function load() {
+    const rows = await hub('GET', `/messages/chat/${c.id}?page=0&size=60`);
+    rows.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    state.rows = rows;
+    const out = [];
+    let lastDay = '', lastSender = '';
+    for (const m of rows) {
+      const day = new Date(m.createdAt).toDateString();
+      if (day !== lastDay) { out.push(h('div', {class: 'mday'}, h('span', {}, dayLabel(m.createdAt)))); lastDay = day; lastSender = ''; }
+      out.push(messageBubble(m, c, ctx, lastSender === m.senderId));
+      lastSender = m.senderId;
+    }
+    const atEnd = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120 || !msgs.childElementCount;
+    put(msgs, out.length ? out : h('div', {class: 'muted center'}, 'No messages yet. Say hello.'));
+    if (atEnd) msgs.scrollTop = msgs.scrollHeight;
+  }
+  const input = h('textarea', {rows: 1, placeholder: 'Write a message', onkeydown: ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); attempt(send); } }});
+  const replyBar = h('div', {class: 'mreplybar'}), fileBar = h('div', {class: 'mreplybar'});
+  function drawReply() {
+    put(replyBar, state.replyTo ? [h('div', {}, h('b', {}, 'Replying to ' + (state.replyTo.senderId === store.user.id ? 'yourself' : state.replyTo.senderName || 'message')), h('div', {class: 'muted'}, previewOf(state.replyTo).slice(0, 120))),
+      h('button', {class: 'link', type: 'button', onclick: () => { state.replyTo = null; drawReply(); }}, 'Cancel')] : null);
+    put(fileBar, state.file ? [h('div', {}, h('b', {}, state.file.name), h('span', {class: 'muted'}, ' ' + Math.max(1, Math.round(state.file.size / 1024)) + ' KB')),
+      h('button', {class: 'link', type: 'button', onclick: () => { state.file = null; drawReply(); }}, 'Remove')] : null);
+    replyBar.hidden = !state.replyTo; fileBar.hidden = !state.file;
+  }
+  async function send() {
+    const text = input.value.trim();
+    if (!text && !state.file) return;
+    if (state.file) {
+      const up = await upload('/attachments', {chatId: c.id, file: state.file});
+      await hub('POST', '/messages', {chatId: c.id, attachmentId: up.attachmentId, content: text || null});
+    } else if (state.replyTo) await hub('POST', `/messages/${state.replyTo.id}/reply`, {chatId: c.id, content: text});
+    else await hub('POST', '/messages', {chatId: c.id, content: text});
+    input.value = ''; state.file = null; state.replyTo = null; drawReply();
+    await load(); onList();
+  }
+  const attach = h('button', {class: 'btn alt tiny', type: 'button', onclick: () => attempt(async () => { const f = await pickFile(''); if (f) { state.file = f; drawReply(); } })}, 'Attach');
+  const emoji = emojiButton(input); emoji.classList.add('tiny');
+  const start = type => () => call(type);
+  const more = menu('More', [
+    c.chatType === 'GROUP' ? {text: 'Group info', fn: () => openGroupInfo(c, onList)} : {text: 'View profile', fn: () => openProfile(c.otherUser?.id)},
+    {text: 'Pinned messages', fn: async () => {
+      const rows = await hub('GET', `/chats/${c.id}/pins`);
+      await dialog('Pinned messages', {ok: 'Close', cancel: null, extra: h('div', {class: 'rows'}, rows.length ? rows.map(m => item({title: m.senderName || 'Message', sub: previewOf(m),
+        trailing: btn('Unpin', async () => { await hub('DELETE', `/chats/${c.id}/pins/${m.id}`); toast('Unpinned'); }, 'alt tiny')})) : [empty('Nothing pinned.')])});
+    }},
+    {text: 'Search in chat', fn: async () => {
+      const t = await askOne('Search in chat', 'Words to find', {ok: 'Search'});
+      if (!t) return;
+      const rows = await hub('GET', `/chats/${c.id}/search?query=${encodeURIComponent(t)}`);
+      await dialog('Results', {ok: 'Close', cancel: null, extra: h('div', {class: 'rows'}, rows.length ? rows.map(m => item({title: (m.senderName || '') + '  ' + stamp(m.createdAt), sub: previewOf(m)})) : [empty('Nothing found.')])});
+    }},
+    '-',
+    {text: 'Mute notifications', fn: async () => { await hub('PUT', `/chats/${c.id}/mute`, {muted: true}); toast('Muted'); }},
+    {text: 'Unmute', fn: async () => { await hub('PUT', `/chats/${c.id}/mute`, {muted: false}); toast('Unmuted'); }},
+    {text: 'Disappearing messages', fn: async () => {
+      const v = await dialog('Disappearing messages', {ok: 'Save', fields: [{name: 'after', label: 'Delete messages after', options: ['Off', '24 hours', '7 days', '90 days']}]});
+      if (!v) return;
+      await hub('PUT', `/chats/${c.id}/disappearing`, {seconds: {'Off': 0, '24 hours': 86400, '7 days': 604800, '90 days': 7776000}[v.after]});
+      toast('Saved');
+    }},
+    {text: 'Mark as unread', fn: async () => { await hub('POST', `/chats/${c.id}/unread`, {}); onList(); toast('Marked as unread'); }},
+    c.chatType !== 'GROUP' && c.otherUser?.id ? {text: 'Block', danger: true, fn: async () => { if (await sure('Block ' + nameOf(c.otherUser), 'They cannot message or call you.', 'Block')) { await hub('PUT', `/blocks/${c.otherUser.id}`, {}); toast('Blocked'); } }} : null,
+    {text: 'Delete chat', danger: true, fn: async () => { if (await sure('Delete chat', 'The conversation is removed for you only.', 'Delete')) { await hub('DELETE', `/chats/${c.id}`); onClose(); } }},
+  ].filter(Boolean), 'alt tiny');
+  put(root,
+    h('div', {class: 'mhead'}, h('button', {class: 'plink', type: 'button', onclick: () => attempt(() => c.chatType === 'GROUP' ? openGroupInfo(c, onList) : openProfile(c.otherUser?.id))}, chatFace(c, 40)),
+      h('div', {class: 'grow'}, h('b', {}, chatTitle(c)), sub), btn('Voice', start('AUDIO'), 'alt tiny'), btn('Video', start('VIDEO'), 'alt tiny'), more),
+    msgs, replyBar, fileBar, h('div', {class: 'mcompose'}, attach, emoji, input, btn('Send', send, 'tiny')));
+  drawReply();
+  hub('POST', `/chats/${c.id}/read`, {}).catch(() => {});
+  return {root, load};
+}
+
+/** Chats: the list on the left, the conversation on the right. */
+async function messengerChats() {
+  stopView();
+  const st = {chats: [], current: null, q: ''};
+  const root = h('div', {class: 'mpane'});
+  const list = h('div', {class: 'mlist'});
+  const main = h('div', {class: 'mmain'});
+  const callBox = h('div', {});
+  let view = null;
+  const idle = () => put(main, h('div', {class: 'mempty'}, h('h3', {}, 'Your messages'), h('p', {class: 'muted'}, 'Pick a chat, or start a new one.')));
+  const drawList = () => {
+    const q = st.q.trim().toLowerCase();
+    const rows = st.chats.filter(c => !q || chatTitle(c).toLowerCase().includes(q) || previewOf(c.lastMessage).toLowerCase().includes(q));
+    put(list, rows.length ? rows.map(c => h('button', {class: 'mchat' + (st.current === c.id ? ' on' : ''), type: 'button', onclick: () => attempt(() => open(c))},
+      h('span', {class: 'mfaceWrap'}, chatFace(c, 46), c.isOnline || c.online ? h('i', {class: 'online'}) : null),
+      h('span', {class: 'grow'}, h('b', {}, chatTitle(c)), h('span', {class: 'mprev'}, (c.lastMessage && c.chatType === 'GROUP' && c.lastMessage.senderId !== store.user.id && c.lastMessage.senderName ? c.lastMessage.senderName.split(' ')[0] + ': ' : c.lastMessage?.senderId === store.user.id ? 'You: ' : '') + previewOf(c.lastMessage))),
+      h('span', {class: 'mend'}, h('span', {class: 'muted'}, listTime(c.lastMessageAt || c.lastMessage?.createdAt)), c.unreadCount > 0 || c.markedUnread ? h('span', {class: 'unread'}, c.unreadCount > 0 ? String(c.unreadCount) : '') : null)))
+      : h('div', {class: 'muted pad'}, q ? 'No chat matches.' : 'No chats yet. Start one with New.'));
+  };
+  async function loadList() {
+    const rows = await hub('GET', '/chats');
+    rows.sort((a, b) => String(b.lastMessageAt || '').localeCompare(String(a.lastMessageAt || '')));
+    st.chats = rows; drawList();
+  }
+  async function open(c) {
     stopView();
-    const rows = await hub('GET', '/chats'), box = h('div', {});
-    return [form('Find someone', [{name: 'q', label: 'Name or username'}], 'Search', async v => {
-        const people = await hub('GET', '/users/search?query=' + encodeURIComponent(v.q));
-        box.replaceChildren(h('div', {class: 'card'}, h('h3', {}, people.length ? 'Start a chat with' : 'Nobody found'),
-          h('div', {class: 'row'}, people.map(p => btn(nameOf(p), async () => {
-            const c = await hub('POST', '/chats/private', {otherUserId: p.id});
-            await openHubChat({...c, otherUser: p}, box);
-          }, 'alt')))));
-      }),
-      h('div', {class: 'card'}, h('h3', {}, 'My chats'), rows.length ? h('div', {class: 'row'}, rows.map(c =>
-        btn(c.chatType === 'GROUP' ? (c.groupName || 'Group') : nameOf(c.otherUser), () => openHubChat(c, box), 'alt'))) : h('p', {class: 'muted'}, 'No chats yet.')), box];
-  }},
-  {title: 'Groups', sub: 'Create groups and join them with an invite code.', render: async () => {
-    stopView();
-    return [form('New group', [{name: 'name', label: 'Name'}, {name: 'description', label: 'Description (optional)'}], 'Create', async v => {
-        const q = new URLSearchParams({name: v.name}); if (v.description) q.set('description', v.description);
-        await hub('POST', '/groups?' + q, {}); show(0);
-      }),
-      form('Join with an invite code', [{name: 'code', label: 'Code'}], 'Join', async v => {
-        await hub('POST', `/group-invites/${encodeURIComponent(v.code.trim())}/join`, {}); show(0);
-      })];
-  }},
-  {title: 'Statuses', sub: 'Post a status and see the ones from people you follow.', render: async () => {
-    stopView();
-    const [mine, feed] = await Promise.all([hub('GET', '/status/mine'), hub('GET', '/status/feed')]);
-    const card = (s, who) => h('div', {class: 'card'}, h('h3', {}, who),
-      s.text || s.caption ? h('p', {}, s.text || s.caption) : null,
-      s.mediaUrl ? h('p', {}, h('a', {href: s.mediaUrl, target: '_blank', rel: 'noopener'}, s.fileName || 'Open media')) : null,
-      h('div', {class: 'muted'}, `${s.stats?.views ?? 0} views, ${s.stats?.likes ?? 0} likes, ${s.stats?.comments ?? 0} comments`),
-      h('div', {class: 'row'}, s.mine
-        ? btn('Delete', async () => { await hub('DELETE', `/status/${s.id}`); refresh(); }, 'red')
-        : btn(s.likedByMe ? 'Unlike' : 'Like', async () => { await hub(s.likedByMe ? 'DELETE' : 'PUT', `/status/${s.id}/like`, {}); refresh(); }, 'alt')));
-    const f = form('New status', [{name: 'text', label: 'Text or caption'}, {name: 'file', label: 'Photo, video or audio (optional)', type: 'file'}], 'Post', async v => {
-      const file = f.querySelector('input[type=file]').files[0];
-      if (file) await upload('/status', {file, caption: v.text}); else await hub('POST', '/status', {text: v.text});
-      refresh();
-    });
-    const rows = [...mine.map(s => card(s, 'My status')), ...feed.flatMap(g => g.statuses.map(s => card(s, nameOf(g.user))))];
-    return [f, ...(rows.length ? rows : [empty('No statuses right now.')])];
-  }},
-  {title: 'Calls', sub: 'Call history, incoming calls and call links.', render: async () => {
-    stopView();
-    const rows = await hub('GET', '/calls'), box = h('div', {}), ring = h('div', {});
-    const close = hubSocket(['calls'], e => {
-      if (e.type === 'INCOMING') ring.replaceChildren(h('div', {class: 'card'}, h('h3', {}, `${e.call.initiatorName || 'Someone'} is calling`), h('div', {class: 'row'},
-        btn('Accept', async () => { ring.replaceChildren(); await enter(() => hub('POST', `/calls/${e.callId}/join`, {})); }),
-        btn('Decline', async () => { ring.replaceChildren(); await hub('POST', `/calls/${e.callId}/decline`, {}); }, 'red'))));
-      else if (e.type === 'ENDED') ring.replaceChildren();
-    });
+    st.current = c.id; drawList();
+    const close = hubSocket(['messages', 'reactions'], () => { if (view) view.load().catch(() => {}); loadList().catch(() => {}); });
     cleanup = close;
-    const enter = async get => { await hubCall(await get(), box); const endCall = cleanup; cleanup = () => { close(); endCall(); }; };
-    return [ring, box,
-      form('Join with a link or code', [{name: 'code', label: 'Link or code'}], 'Join', async v => {
-        const code = v.code.split('/').filter(Boolean).pop();
-        await enter(() => hub('POST', `/calls/links/${encodeURIComponent(code)}/join`, {}));
-      }),
-      h('div', {class: 'card'}, h('h3', {}, 'Call links'), h('div', {class: 'row'}, btn('Create a video call link', async () => {
-        const c = await hub('POST', '/calls/links', {type: 'VIDEO'}); const v = await dialog('Share this link', {fields: [{name: 'link', label: 'Link', value: c.linkUrl}], ok: 'Copy link', cancel: 'Close'});
-        if (v && navigator.clipboard) { await navigator.clipboard.writeText(c.linkUrl); toast('Link copied'); }
-      }, 'alt'))),
-      ...(rows.length ? rows.map(c => h('div', {class: 'card'}, h('h3', {}, c.title || `${c.type === 'VIDEO' ? 'Video' : 'Voice'} call`),
-        h('div', {class: 'muted'}, c.status.toLowerCase() + (c.durationSeconds ? `, ${c.durationSeconds}s` : '')))) : [empty('No calls yet.')])];
-  }},
+    const startCall = async type => {
+      const r = await hub('POST', '/calls', {chatId: c.id, type});
+      await hubCall(r, callBox);
+      const end = cleanup; cleanup = () => { close(); end(); };
+    };
+    view = conversationView(c, {onList: () => loadList().catch(() => {}), onClose: () => { st.current = null; idle(); loadList(); }, call: type => attempt(() => startCall(type))});
+    put(main, view.root, callBox);
+    await view.load();
+    loadList().catch(() => {});
+  }
+  const newMenu = menu('New', [
+    {text: 'New chat', fn: async () => { const p = await choosePerson('Start a chat'); if (!p) return; const c = await hub('POST', '/chats/private', {otherUserId: p.id}); await loadList(); await open({...c, otherUser: p}); }},
+    {text: 'New group', fn: async () => { const g = await openNewGroup(); if (!g) return; await loadList(); const c = st.chats.find(x => x.groupId === g.id || x.id === g.chatId); if (c) await open(c); toast('Group created. Add people from Group info.'); }},
+    {text: 'Join with an invite code', fn: async () => { const t = await askOne('Join a group', 'Invite code or link', {ok: 'Join'}); if (!t) return; await hub('POST', `/group-invites/${encodeURIComponent(t.split('/').filter(Boolean).pop())}/join`, {}); await loadList(); toast('Joined'); }},
+  ], '');
+  const side = h('div', {class: 'mside'}, h('div', {class: 'mtop'}, h('h3', {}, 'Chats'), newMenu), searchBox('Search chats', v => { st.q = v; drawList(); }), list);
+  root.append(side, main);
+  idle();
+  await loadList();
+  return [root];
+}
+
+/** Statuses: people with something new, your own, and the box to post one. */
+async function messengerStatuses() {
+  stopView();
+  const [mine, feed] = await Promise.all([hub('GET', '/status/mine'), hub('GET', '/status/feed')]);
+  const COLORS = ['#1C2B4A', '#6A4C93', '#1C7C9C', '#2F6B4A', '#B5502F', '#B4506F', '#A9822B', '#3B5568'];
+  const face = s => {
+    if (s.mediaUrl && /^image\//.test(s.mimeType || '')) { const img = h('img', {alt: ''}); blobSrc(s.mediaUrl).then(x => { img.src = x; }); return h('div', {class: 'sface media'}, img); }
+    if (s.mediaUrl && /^video\//.test(s.mimeType || '')) { const v = h('video', {controls: true}); blobSrc(s.mediaUrl).then(x => { v.src = x; }); return h('div', {class: 'sface media'}, v); }
+    if (s.mediaUrl) return h('div', {class: 'sface media'}, h('a', {href: '#', onclick: async ev => { ev.preventDefault(); window.open(await blobSrc(s.mediaUrl), '_blank', 'noopener'); }}, s.fileName || 'Open file'));
+    return h('div', {class: 'sface', style: `background:${s.backgroundColor || '#1C2B4A'}`}, h('div', {}, s.text || ''));
+  };
+  const comments = async s => {
+    const ctl = openSheet('Comments', {wide: false});
+    const box = h('div', {class: 'rows'});
+    const input = h('input', {placeholder: 'Write a comment'});
+    const draw = async () => {
+      const rows = await hub('GET', `/status/${s.id}/comments`);
+      put(box, rows.length ? rows.map(x => item({avatar: {name: nameOf(x.author), profilePictureUrl: x.author?.profilePictureUrl}, title: nameOf(x.author), sub: x.content,
+        trailing: x.canDelete ? btn('Delete', async () => { await hub('DELETE', `/status/${s.id}/comments/${x.id}`); await draw(); }, 'alt tiny') : null})) : [empty('No comments yet.')]);
+    };
+    ctl.body.append(box, h('div', {class: 'row'}, input, btn('Send', async () => { if (!input.value.trim()) return; await hub('POST', `/status/${s.id}/comments`, {content: input.value.trim()}); input.value = ''; await draw(); })));
+    await draw();
+  };
+  const card = (s, owner) => {
+    if (!s.mine && !s.viewedByMe) hub('POST', `/status/${s.id}/view`, {}).catch(() => {});
+    return h('div', {class: 'card scard'},
+      h('div', {class: 'pwho'}, avatarEl({name: nameOf(owner), profilePictureUrl: owner?.profilePictureUrl}, 40), h('div', {}, h('b', {}, s.mine ? 'My status' : nameOf(owner)), h('div', {class: 'muted'}, [timeAgo(s.createdAt), s.remainingSeconds ? `${Math.max(1, Math.round(s.remainingSeconds / 3600))} h left` : ''].filter(Boolean).join(', ')))),
+      face(s), s.caption ? h('p', {class: 'text'}, s.caption) : null,
+      h('div', {class: 'muted'}, `${s.views ?? s.stats?.views ?? 0} views, ${s.likes ?? s.stats?.likes ?? 0} likes, ${s.comments ?? s.stats?.comments ?? 0} comments`),
+      h('div', {class: 'row'},
+        s.mine ? null : btn(s.likedByMe ? 'Liked' : 'Like', async () => { await hub(s.likedByMe ? 'DELETE' : 'PUT', `/status/${s.id}/like`, {}); refresh(); }, s.likedByMe ? '' : 'alt'),
+        s.mine ? null : btn('React', async () => { const e = await pickEmoji('React to this status'); if (e) { await hub('PUT', `/status/${s.id}/reaction`, {emoji: e}); toast('Sent'); } }, 'alt'),
+        btn('Comments', () => comments(s), 'alt'),
+        s.mine ? btn('Delete', async () => { if (await sure('Delete status', 'It disappears for everyone.', 'Delete')) { await hub('DELETE', `/status/${s.id}`); refresh(); } }, 'red') : null));
+  };
+  const composer = async () => {
+    const ctl = openSheet('New status', {wide: false});
+    let color = COLORS[0], file = null;
+    const text = h('textarea', {rows: 4, placeholder: 'What is on your mind?', maxlength: 700});
+    const stage = h('div', {class: 'sface edit', style: `background:${color}`}, text);
+    const sw = h('div', {class: 'swatches'});
+    const hours = h('select', {}, [['24', '24 hours'], ['12', '12 hours'], ['6', '6 hours']].map(([v, t]) => h('option', {value: v}, t)));
+    const fileNote = h('div', {class: 'muted'});
+    const draw = () => {
+      stage.style.background = file ? 'var(--fill)' : color;
+      text.className = file ? '' : 'onbg';
+      stage.classList.toggle('plain', !!file);
+      put(sw, file ? null : COLORS.map(x => h('button', {class: 'swatch' + (x === color ? ' on' : ''), type: 'button', style: `background:${x}`, onclick: () => { color = x; draw(); }})));
+      fileNote.textContent = file ? `${file.name}. The words above become its caption.` : '';
+    };
+    ctl.body.append(stage, sw, fileNote, h('div', {class: 'row'}, h('label', {}, 'Stays for ', hours)),
+      h('div', {class: 'row'}, btn('Post', async () => {
+        if (file) await upload('/status', {file, caption: text.value.trim(), durationHours: hours.value});
+        else { if (!text.value.trim()) throw new Error('Write something, or add a photo or video'); await hub('POST', '/status', {text: text.value.trim(), backgroundColor: color, durationHours: Number(hours.value)}); }
+        ctl.close(); refresh();
+      }), btn('Photo or video', async () => { const f = await pickFile('image/*,video/*'); if (f) { file = f; draw(); } }, 'alt'), btn('Emoji', async () => { const e = await pickEmoji('Add an emoji'); if (e) text.value += e; }, 'alt')));
+    draw(); text.focus();
+  };
+  const prompt = h('button', {class: 'prompt', type: 'button', onclick: () => attempt(composer)}, avatarEl({name: store.user.name, profilePictureUrl: store.user.profilePictureUrl}, 36), h('span', {}, mine.length ? 'Add to your status' : 'Share a status'));
+  const rings = feed.length ? h('div', {class: 'rings'}, feed.map(g => h('a', {class: 'ring' + (g.unseenCount ? ' new' : ''), href: '#g' + g.user.id}, avatarEl({name: nameOf(g.user), profilePictureUrl: g.user.profilePictureUrl}, 52), h('span', {}, nameOf(g.user).split(' ')[0])))) : null;
+  const groups = feed.map(g => h('div', {id: 'g' + g.user.id}, h('h3', {class: 'sub'}, nameOf(g.user) + (g.unseenCount ? `  (${g.unseenCount} new)` : '')), ...g.statuses.map(s => card(s, g.user))));
+  return [prompt, rings, ...mine.map(s => card(s, store.user)), ...groups, !mine.length && !feed.length ? empty('No statuses right now.') : null].filter(Boolean);
+}
+
+/** Calls: ringing, call history with the way to call back, and call links. */
+async function messengerCalls() {
+  stopView();
+  const [rows, links] = await Promise.all([hub('GET', '/calls'), hub('GET', '/calls/links/mine').catch(() => [])]);
+  const box = h('div', {}), ring = h('div', {});
+  const close = hubSocket(['calls'], e => {
+    if (e.type === 'INCOMING') put(ring, h('div', {class: 'card'}, h('h3', {}, `${e.call.initiatorName || 'Someone'} is calling`), h('div', {class: 'row'},
+      btn('Accept', async () => { put(ring); await enter(() => hub('POST', `/calls/${e.callId}/join`, {})); }),
+      btn('Decline', async () => { put(ring); await hub('POST', `/calls/${e.callId}/decline`, {}); }, 'red'))));
+    else if (e.type === 'ENDED') put(ring);
+  });
+  cleanup = close;
+  const enter = async get => { await hubCall(await get(), box); const end = cleanup; cleanup = () => { close(); end(); }; };
+  const dur = s => s ? (s >= 3600 ? Math.floor(s / 3600) + ' h ' : '') + (s >= 60 ? Math.floor(s / 60) % 60 + ' min ' : '') + (s % 60 ? s % 60 + ' s' : '') : '';
+  const row = c => {
+    const out = c.initiatorId === store.user.id;
+    const others = (c.participants || []).filter(p => p.userId !== store.user.id);
+    const who = c.title || (out ? (others[0]?.displayName || 'Call') : c.initiatorName || 'Call');
+    return item({avatar: {name: who, profilePictureUrl: out ? others[0]?.profilePictureUrl : undefined}, title: who,
+      badges: [badge(out ? 'Outgoing' : 'Incoming', 'role'), c.status === 'MISSED' || c.status === 'DECLINED' ? badge(c.status, 'warn') : null],
+      sub: `${c.type === 'VIDEO' ? 'Video' : 'Voice'}  ${stamp(c.createdAt)}  ${dur(c.durationSeconds)}`.trim(),
+      trailing: h('div', {class: 'acts'}, c.chatId && c.status !== 'ACTIVE' ? btn('Call back', async () => enter(() => hub('POST', '/calls', {chatId: c.chatId, type: c.type})), 'alt tiny') : null,
+        btn('Remove', async () => { await hub('DELETE', `/calls/${c.id}`); refresh(); }, 'alt tiny'))});
+  };
+  return [ring, box,
+    h('div', {class: 'card'}, h('h3', {}, 'Join a call'), h('div', {class: 'row'}, h('input', {id: 'calllink', placeholder: 'Paste a call link or code', style: 'flex:1;min-width:14rem'}),
+      btn('Join', async () => { const v = document.getElementById('calllink').value.trim(); if (!v) throw new Error('Paste a link or code first'); await enter(() => hub('POST', `/calls/links/${encodeURIComponent(v.split('/').filter(Boolean).pop())}/join`, {})); }),
+      menu('Create link', [['Video call link', 'VIDEO'], ['Voice call link', 'AUDIO']].map(([t, ty]) => ({text: t, fn: async () => {
+        const c = await hub('POST', '/calls/links', {type: ty}); const url_ = c.linkUrl || c.url;
+        if (navigator.clipboard) { await navigator.clipboard.writeText(url_); toast('Link copied'); } refresh();
+      }})), 'alt'))),
+    links.length ? h('div', {}, h('h3', {class: 'sub'}, 'Your call links'), h('div', {class: 'rows'}, links.map(l => item({title: l.title || (l.type === 'VIDEO' ? 'Video link' : 'Voice link'), badges: [badge(l.state || 'ACTIVE')], sub: `${l.joinedNow} in the call, ${l.totalJoins} joined in all  ${l.url || ''}`,
+      trailing: h('div', {class: 'acts'}, btn('Copy', async () => { await navigator.clipboard.writeText(l.url); toast('Copied'); }, 'alt tiny'), btn('Revoke', async () => { await hub('POST', `/calls/links/${l.id}/revoke`, {}); refresh(); }, 'alt tiny'))})))) : null,
+    h('h3', {class: 'sub'}, 'Recent calls'),
+    h('div', {class: 'rows'}, rows.length ? rows.map(row) : [empty('No calls yet.')])].filter(Boolean);
+}
+
+const hubPages = [
+  {title: 'Chats', sub: 'Private and group chats, live.', render: messengerChats},
+  {title: 'Statuses', sub: 'Post a status and see the ones from people you follow.', render: messengerStatuses},
+  {title: 'Calls', sub: 'Call history, incoming calls and call links.', render: messengerCalls},
   {title: 'Storage', admin: true, sub: 'Where this service keeps its files. A folder on this machine, or a NAS that is mounted on it.', render: () => storagePanel('messenger', '/api/v1/storage-settings')},
 ];
 hubPages.push(explorerTab('messenger', ENDPOINTS));
