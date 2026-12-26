@@ -50,7 +50,7 @@ public class RichMessaging {
     public List<Map<String, Object>> search(Principal me, @PathVariable String chatId, @RequestParam String q) {
         chat(me, chatId);
         String text = q.trim();
-        if (text.length() < 2 || text.length() > 100) throw HttpStatusException.badRequest("Search for 2 to 100 characters");
+        if (text.isEmpty() || text.length() > 100) throw HttpStatusException.badRequest("Search for 1 to 100 characters");
         Query query = Query.query(visible(me).and("chatId").is(chatId)
                 .and("content").regex(Pattern.compile(Pattern.quote(text), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)))
                 .with(Sort.by(Sort.Direction.DESC, "createdAt")).limit(50);

@@ -183,15 +183,15 @@ function choosePerson(title, {exclude = []} = {}) {
     const out = h('div', {class: 'rows'});
     const find = async v => {
       const q = v.trim();
-      if (q.length < 2) { out.replaceChildren(h('div', {class: 'muted'}, 'Type at least two letters.')); return; }
       let rows = [];
-      try { rows = await hub('GET', '/users/search?query=' + encodeURIComponent(q)); } catch (e) { toast(e.message); }
+      try { rows = await hub('GET', q ? '/users/search?query=' + encodeURIComponent(q) : '/users?size=50'); } catch (e) { toast(e.message); }
       rows = rows.filter(p => p.id !== store.user.id && !exclude.includes(p.id));
       out.replaceChildren(...(rows.length ? rows.map(p => item({avatar: {name: nameOf(p), profilePictureUrl: p.profilePictureUrl}, title: nameOf(p), sub: p.username ? '@' + p.username : '',
         onclick: () => { done = p; ctl.close(); }})) : [empty('Nobody found.')]));
     };
     ctl.body.append(searchBox('Name or username', find), out);
     ctl.body.querySelector('input').focus();
+    find('');
   });
 }
 
