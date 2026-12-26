@@ -1,8 +1,8 @@
 <img src="docs/assets/banner.svg" width="100%" alt="Brightforth Messenger Service">
 
-# Brightforth Messenger Service
+# <img src="docs/assets/icons/target.svg" width="28" height="28" alt="">&nbsp;Brightforth Messenger Service
 
-[![CI](https://github.com/peacemakerbill/brightforth-messenger-service/actions/workflows/ci.yml/badge.svg)](https://github.com/peacemakerbill/brightforth-messenger-service/actions/workflows/ci.yml)
+[![CI](https://github.com/peacemakerbill/brightforth-messenger-service/actions/workflows/ci.yml/badge.svg)](https://github.com/peacemakerbill/brightforth-messenger-service/actions/workflows/ci.yml) ![Java 21](https://img.shields.io/badge/Java-21-FF5A36?labelColor=101014) ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-1F7A4D?labelColor=101014) ![MongoDB database](https://img.shields.io/badge/MongoDB-database-1F7A4D?labelColor=101014) ![Port 9103](https://img.shields.io/badge/Port-9103-4B4B57?labelColor=101014)
 
 This service handles everything conversational: direct and group chats over WebSocket, voice notes and attachments, 24-hour statuses, blocking and reporting, and voice and video calls.
 
@@ -10,7 +10,7 @@ Media for calls is carried by [LiveKit](https://livekit.io). This service decide
 
 Java 21, Spring Boot 4.2, MongoDB. Runs on port `9103`.
 
-## Contents
+## <img src="docs/assets/icons/bolt.svg" width="22" height="22" alt="">&nbsp;Contents
 
 - [What it does](#what-it-does)
 - [How it works](#how-it-works)
@@ -23,7 +23,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9103`.
 - [Deployment](#deployment)
 - [Troubleshooting](#troubleshooting)
 
-## What it does
+## <img src="docs/assets/icons/target.svg" width="22" height="22" alt="">&nbsp;What it does
 
 <img src="docs/assets/flow.svg" width="100%" alt="How the Messenger Service works">
 
@@ -37,7 +37,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9103`.
 
 <img src="docs/assets/divider.svg" width="100%" alt="">
 
-## How it works
+## <img src="docs/assets/icons/map.svg" width="22" height="22" alt="">&nbsp;How it works
 
 Messages travel over one WebSocket that speaks STOMP. REST is used for everything that is not live: opening chats, uploading files and starting calls.
 
@@ -95,7 +95,7 @@ stateDiagram-v2
 | `Call`, `CallMessage`, `CallRecording`, `CallSettings` | Calls, chat during a call, recordings and per-person options |
 | `UserPresence`, `UserNotification` | Who is online, and alerts waiting to be read |
 
-## Getting started
+## <img src="docs/assets/icons/rocket.svg" width="22" height="22" alt="">&nbsp;Getting started
 
 To run the whole platform at once, start with the [root repository](https://github.com/peacemakerbill/brightforth). The steps below run this service by itself.
 
@@ -159,7 +159,7 @@ curl http://localhost:9103/health
 
 Then open **http://localhost:9103/console** to try the API from the browser. The same page is also served on its own at **http://localhost:9203** by `./dev.sh start` (Python's `http.server` on the console folder).
 
-## Configuration
+## <img src="docs/assets/icons/sliders.svg" width="22" height="22" alt="">&nbsp;Configuration
 
 Settings are read from environment variables, or from `.env` in the project root. `.env` is git-ignored.
 
@@ -206,7 +206,7 @@ Settings are read from environment variables, or from `.env` in the project root
 | `STATUS_MAX_VIDEO_SECONDS` | no | `60` | Longest video that can be posted as a status, until an administrator changes it in Messenger settings |
 | `NOTIFICATION_EMAILS_ENABLED` | no | `true` | Email notifications through the auth service |
 
-## API
+## <img src="docs/assets/icons/route.svg" width="22" height="22" alt="">&nbsp;API
 
 All `/api/v1` endpoints expect `Authorization: Bearer <access token>` unless they are part of signing in. `/internal` endpoints are for other Brightforth services and must not be exposed to the internet.
 
@@ -225,7 +225,7 @@ The endpoints you will use most:
 
 All 144 routes are in [docs/api.md](docs/api.md), with who may call each one and the fields of its request body. Each can also be tried from the **All endpoints** tab of the [console](#the-console-and-postman), and a Postman collection with a request for every route is in [`postman/`](postman/).
 
-## The console and Postman
+## <img src="docs/assets/icons/monitor.svg" width="22" height="22" alt="">&nbsp;The console and Postman
 
 There are two ways to try this service without the app.
 
@@ -251,7 +251,7 @@ The console is a small web page that talks to the service the way the app does. 
 
 Path values such as `{{postId}}` are collection variables too: fill them in from earlier answers. Keep `internalApiKey` in your own copy of the collection and never commit it.
 
-## Project layout
+## <img src="docs/assets/icons/folder.svg" width="22" height="22" alt="">&nbsp;Project layout
 
 ```text
 src/main/java/com/brightforth/messenger/
@@ -273,7 +273,7 @@ A package appears only when the service has something to put in it.
 - Uploads and recordings are files on disk. In a container they disappear on redeploy unless `STORAGE_ROOT` and `CALLS_RECORDINGS_DIR` are on a volume.
 - A production LiveKit setup, including TURN and firewall ports, is documented in [`deploy/livekit/README.md`](deploy/livekit/README.md).
 
-## Testing
+## <img src="docs/assets/icons/flask.svg" width="22" height="22" alt="">&nbsp;Testing
 
 ```bash
 ./mvnw verify
@@ -281,7 +281,7 @@ A package appears only when the service has something to put in it.
 
 This is the same command CI runs on every push and pull request. This service has no automated tests yet, so the build verifies compilation and packaging.
 
-## Deployment
+## <img src="docs/assets/icons/cloud.svg" width="22" height="22" alt="">&nbsp;Deployment
 
 ### Docker
 
@@ -313,7 +313,7 @@ Starting configurations are included. They have not all been exercised against t
 - [ ] `/internal/**` blocked at the proxy
 - [ ] MongoDB has authentication enabled and is backed up
 
-## Troubleshooting
+## <img src="docs/assets/icons/bug.svg" width="22" height="22" alt="">&nbsp;Troubleshooting
 
 | Problem | What to check |
 |---|---|
@@ -324,7 +324,7 @@ Starting configurations are included. They have not all been exercised against t
 | CORS error in the browser | Add the frontend origin to `ALLOWED_ORIGINS` and restart |
 | Port 9103 already in use | Find the process with `lsof -i :9103`, or set `SERVER_PORT` |
 
-## Other repositories
+## <img src="docs/assets/icons/link.svg" width="22" height="22" alt="">&nbsp;Other repositories
 
 | Repository | Contents |
 |---|---|

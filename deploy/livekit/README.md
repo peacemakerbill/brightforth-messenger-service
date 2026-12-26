@@ -1,4 +1,10 @@
-# LiveKit in production
+<img src="../../docs/assets/banner.svg" width="100%" alt="Brightforth">
+
+# <img src="../../docs/assets/icons/cloud.svg" width="28" height="28" alt="">&nbsp;LiveKit in production
+
+![LiveKit server](https://img.shields.io/badge/LiveKit-server-4B4B57?labelColor=101014) ![Docker compose](https://img.shields.io/badge/Docker-compose-2563EB?labelColor=101014) ![TLS required](https://img.shields.io/badge/TLS-required-B3261E?labelColor=101014)
+
+<img src="../../docs/assets/divider.svg" width="100%" alt="">
 
 These files are a starting point. They have not been run against a real server yet.
 
